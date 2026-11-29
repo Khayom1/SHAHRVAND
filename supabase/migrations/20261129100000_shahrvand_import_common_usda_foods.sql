@@ -103,7 +103,7 @@ values
 ('usda-fdc-2706901','Cheeseburger','Cheeseburger','Cheeseburger','prepared_food','raw',296,17.87,18.71,16.15,0.6,438,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/2706901/nutrients','2026-11-29',false,true),
 ('usda-fdc-172711','Cheesecake','Cheesecake','Cheesecake','other','raw',321,5.5,25.5,22.5,0.4,438,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/172711/nutrients','2026-11-29',false,true),
 ('usda-fdc-171719','Cherry','Cherry','Cherry','fruits','raw',63,1.06,16.01,0.2,2.1,0,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171719/nutrients','2026-11-29',false,true),
-('usda-fdc-170554','Chia Seeds','Chia Seeds','Chia Seeds','legumes_nuts','dried',486,16.54,42.12,30.74,34.4,16,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/170554/nutrients','2026-11-29',false,true)
+('usda-fdc-170554','Chia Seeds','Chia Seeds','Chia Seeds','legumes_nuts','dried',486,16.54,42.12,30.74,34.4,16,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/170554/nutrients','2026-11-29',false,true),
 ('usda-fdc-171077','Синаи мурғ','Куриная грудка','Chicken Breast','meat_fish_eggs','raw',120,22.5,0,2.62,0,45,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171077/nutrients','2026-11-29',false,true),
 ('usda-fdc-171477','Chicken Breast (Roasted)','Chicken Breast (Roasted)','Chicken Breast (Roasted)','meat_fish_eggs','cooked',165,31.02,0,3.57,0,74,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171477/nutrients','2026-11-29',false,true),
 ('usda-fdc-171075','Chicken Breast with Skin (Roasted)','Chicken Breast with Skin (Roasted)','Chicken Breast with Skin (Roasted)','meat_fish_eggs','cooked',197,29.8,0,7.78,0,71,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171075/nutrients','2026-11-29',false,true),
@@ -203,7 +203,7 @@ values
 ('usda-fdc-173412','Ghee','Ghee','Ghee','oils','raw',876,0.28,0,99.48,0,2,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/173412/nutrients','2026-11-29',false,true),
 ('usda-fdc-169231','Ginger Root','Ginger Root','Ginger Root','vegetables','raw',80,1.82,17.77,0.75,2,13,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169231/nutrients','2026-11-29',false,true),
 ('usda-fdc-174846','Ginger Ale','Ginger Ale','Ginger Ale','other','raw',34,0,8.76,0,0,7,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/174846/nutrients','2026-11-29',false,true),
-('usda-fdc-172758','Glazed Donut','Glazed Donut','Glazed Donut','other','raw',421,6.14,47.93,22.7,2.1,316,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/172758/nutrients','2026-11-29',false,true)
+('usda-fdc-172758','Glazed Donut','Glazed Donut','Glazed Donut','other','raw',421,6.14,47.93,22.7,2.1,316,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/172758/nutrients','2026-11-29',false,true),
 ('usda-fdc-173435','Goat Cheese','Goat Cheese','Goat Cheese','dairy','raw',264,18.52,0,21.08,0,459,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/173435/nutrients','2026-11-29',false,true),
 ('usda-fdc-171278','Goat Milk','Goat Milk','Goat Milk','dairy','raw',69,3.56,4.45,4.14,0,50,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171278/nutrients','2026-11-29',false,true),
 ('usda-fdc-171241','Gouda Cheese','Gouda Cheese','Gouda Cheese','dairy','raw',356,24.94,2.22,27.44,0,819,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171241/nutrients','2026-11-29',false,true),
@@ -303,7 +303,7 @@ values
 ('usda-fdc-172725','Oatmeal Cookie','Oatmeal Cookie','Oatmeal Cookie','other','raw',450,6.2,68.7,18.1,2.8,520,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/172725/nutrients','2026-11-29',false,true),
 ('usda-fdc-169260','Okra','Okra','Okra','vegetables','raw',33,1.93,7.45,0.19,3.2,7,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169260/nutrients','2026-11-29',false,true),
 ('usda-fdc-171413','Равғани зайтун','Оливковое масло','Olive Oil','oils','raw',884,0,0,100,0,2,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/171413/nutrients','2026-11-29',false,true),
-('usda-fdc-170000','Пиёз','Лук','Onion','vegetables','raw',40,1.1,9.34,0.1,1.7,4,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/170000/nutrients','2026-11-29',false,true)
+('usda-fdc-170000','Пиёз','Лук','Onion','vegetables','raw',40,1.1,9.34,0.1,1.7,4,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/170000/nutrients','2026-11-29',false,true),
 ('usda-fdc-169097','Афлесун','Апельсин','Orange','fruits','raw',47,0.94,11.75,0.12,2.4,0,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169097/nutrients','2026-11-29',false,true),
 ('usda-fdc-2706443','Orange Chicken','Orange Chicken','Orange Chicken','prepared_food','raw',262,14.46,22.46,12.68,0.8,553,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/2706443/nutrients','2026-11-29',false,true),
 ('usda-fdc-169098','Orange Juice','Orange Juice','Orange Juice','other','raw',45,0.7,10.4,0.2,0.2,1,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169098/nutrients','2026-11-29',false,true),
@@ -403,7 +403,7 @@ values
 ('usda-fdc-174971','Sugar Cookie','Sugar Cookie','Sugar Cookie','other','raw',464,5.35,67.34,19.55,1.3,385,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/174971/nutrients','2026-11-29',false,true),
 ('usda-fdc-168567','Sun-Dried Tomatoes','Sun-Dried Tomatoes','Sun-Dried Tomatoes','vegetables','dried',258,14.11,55.76,2.97,12.3,107,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/168567/nutrients','2026-11-29',false,true),
 ('usda-fdc-170562','Sunflower Seeds','Sunflower Seeds','Sunflower Seeds','legumes_nuts','dried',584,20.78,20,51.46,8.6,9,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/170562/nutrients','2026-11-29',false,true),
-('usda-fdc-168932','Sushi Rice','Sushi Rice','Sushi Rice','grains','cooked',130,2.36,28.73,0.19,0,0,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/168932/nutrients','2026-11-29',false,true)
+('usda-fdc-168932','Sushi Rice','Sushi Rice','Sushi Rice','grains','cooked',130,2.36,28.73,0.19,0,0,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/168932/nutrients','2026-11-29',false,true),
 ('usda-fdc-2706435','Sweet and Sour Chicken','Sweet and Sour Chicken','Sweet and Sour Chicken','prepared_food','raw',250,10.1,23.86,12.65,1,246,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/2706435/nutrients','2026-11-29',false,true),
 ('usda-fdc-169998','Sweet Corn (Raw)','Sweet Corn (Raw)','Sweet Corn (Raw)','vegetables','raw',86,3.27,18.7,1.35,2,15,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169998/nutrients','2026-11-29',false,true),
 ('usda-fdc-169999','Sweet Corn (Cooked)','Sweet Corn (Cooked)','Sweet Corn (Cooked)','vegetables','cooked',96,3.41,20.98,1.5,2.4,1,'usda_fdc','https://fdc.nal.usda.gov/fdc-app.html#/food-details/169999/nutrients','2026-11-29',false,true),
