@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val Navy: Color @Composable get() = LocalShahrvandPalette.current.navy
 private val NavyText: Color @Composable get() = LocalShahrvandPalette.current.navyText
@@ -826,18 +829,28 @@ private fun HomeScreen(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("ШАҲРВАНД", color = palette.navyLight, fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Surface(
+                modifier = Modifier.size(46.dp),
+                color = palette.successSurface,
+                shape = RoundedCornerShape(15.dp),
+                border = BorderStroke(1.dp, palette.successBorder)
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text("🏞️", fontSize = 25.sp) }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    tr(language, "Салом, ", "Привет, ", "Hello, ") + citizenName,
-                    color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    tr(language, "Шаҳрванд", "Шахрванд", "Shahrvand"),
+                    color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold
                 )
-                Text(ageBandLabel(language, ageBand), color = palette.muted, fontSize = 11.sp)
+                Text(
+                    tr(language, "Саломатӣ · Муҳит · Ҷомеа", "Здоровье · Среда · Сообщество", "Health · Environment · Community"),
+                    color = palette.muted, fontSize = 10.sp, maxLines = 1
+                )
             }
             IconButton(onClick = onToggleTheme) {
                 Icon(if (palette.isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
@@ -847,9 +860,21 @@ private fun HomeScreen(
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Filled.Settings, contentDescription = tr(language, "Танзимот", "Настройки", "Settings"), tint = palette.ink)
             }
-            IconButton(onClick = onOpenProfile) {
-                Icon(Icons.Filled.AccountCircle, contentDescription = tr(language, "Профил", "Профиль", "Profile"), tint = palette.ink)
-            }
+        }
+        val dateLocale = when (language) {
+            "ru" -> Locale.forLanguageTag("ru-RU")
+            "en" -> Locale.UK
+            else -> Locale.forLanguageTag("tg-TJ")
+        }
+        val todayLabel = LocalDate.now(ZoneId.of("Asia/Dushanbe"))
+            .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", dateLocale))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(todayLabel.replaceFirstChar { if (it.isLowerCase()) it.titlecase(dateLocale) else it.toString() },
+                color = palette.muted, fontSize = 11.sp)
+            Text(
+                tr(language, "Субҳ ба хайр, ", "Доброе утро, ", "Good morning, ") + citizenName + "!",
+                color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1
+            )
         }
 
         HealthActivityDashboard(
@@ -860,6 +885,8 @@ private fun HomeScreen(
         )
         NutritionDashboardCard(
             language = language,
+            userId = userId,
+            age = age,
             getAccessToken = getAccessToken,
             onOpenNutrition = onOpenNutrition
         )
