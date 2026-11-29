@@ -2,7 +2,7 @@
 
 **Application ID:** `tj.shahrvand.app`  
 **Current branch:** `release/play-v1.1.0`  
-**Current app version:** `1.1.0` (`versionCode=3`)
+**Current app version:** `1.2.0` (`versionCode=4`)
 
 ## Build environment
 
