@@ -115,7 +115,7 @@ begin
         jsonb_build_object(
           'custom_name', v_custom_name,
           'amount_g', v_amount_g,
-          'data_source', 'user_entered',
+          'data_source', case when v_ingredient ->> 'data_source' = 'open_food_facts' then 'open_food_facts' else 'user_entered' end,
           'energy_kcal_per_100g', v_energy,
           'protein_g_per_100g', v_protein,
           'carbohydrate_g_per_100g', v_carbohydrate,
