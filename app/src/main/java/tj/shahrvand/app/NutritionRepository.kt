@@ -159,11 +159,27 @@ object NutritionRepository {
 
         val ingredientArray = JSONArray()
         ingredients.forEach { ingredient ->
-            ingredientArray.put(
-                JSONObject()
-                    .put("food_id", ingredient.food.id)
-                    .put("amount_g", ingredient.amountGrams)
-            )
+            val food = ingredient.food
+            if (food.source == NutritionDataSource.USER_ENTERED || food.id.startsWith("manual:")) {
+                ingredientArray.put(
+                    JSONObject()
+                        .put("custom_name", food.nameTg)
+                        .put("amount_g", ingredient.amountGrams)
+                        .put("energy_kcal_per_100g", food.nutrientsPer100g.energyKcal)
+                        .put("protein_g_per_100g", food.nutrientsPer100g.proteinG)
+                        .put("carbohydrate_g_per_100g", food.nutrientsPer100g.carbohydrateG)
+                        .put("fat_g_per_100g", food.nutrientsPer100g.fatG)
+                        .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
+                        .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
+                        .put("data_source", "user_entered")
+                )
+            } else {
+                ingredientArray.put(
+                    JSONObject()
+                        .put("food_id", food.id)
+                        .put("amount_g", ingredient.amountGrams)
+                )
+            }
         }
         val returned = JSONArray(
             request(
