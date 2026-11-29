@@ -129,6 +129,60 @@ internal fun NutritionDashboardCard(
                         palette
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NutritionSummaryMetric(
+                        Modifier.weight(1f),
+                        String.format(Locale.US, "%.0f", protein),
+                        "г",
+                        nutritionDashboardTr(language, "Сафеда", "Белок", "Protein"),
+                        palette
+                    )
+                    NutritionSummaryMetric(
+                        Modifier.weight(1f),
+                        String.format(Locale.US, "%.0f", meals.sumOf { it.nutrients.carbohydrateG }),
+                        "г",
+                        nutritionDashboardTr(language, "Карбогидрат", "Углеводы", "Carbs"),
+                        palette
+                    )
+                    NutritionSummaryMetric(
+                        Modifier.weight(1f),
+                        String.format(Locale.US, "%.0f", meals.sumOf { it.nutrients.fatG }),
+                        "г",
+                        nutritionDashboardTr(language, "Равған", "Жиры", "Fat"),
+                        palette
+                    )
+                }
+                if (meals.isNotEmpty()) {
+                    Text(
+                        nutritionDashboardTr(language, "ҒИЗОҲОИ ИМРӮЗ", "ПРИЁМЫ ПИЩИ", "TODAY'S MEALS"),
+                        color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    meals.asReversed().takeLast(3).forEach { meal ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Surface(
+                                color = palette.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("🍽", modifier = Modifier.padding(9.dp), fontSize = 16.sp)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(meal.itemName, color = palette.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(
+                                    String.format(Locale.US, "%.0f г", meal.portionGrams),
+                                    color = palette.muted, fontSize = 9.sp
+                                )
+                            }
+                            Text(
+                                String.format(Locale.US, "%.0f ккал", meal.nutrients.energyKcal),
+                                color = palette.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 Text(
                     nutritionDashboardTr(
                         language,
