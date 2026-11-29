@@ -211,6 +211,7 @@ object NutritionRepository {
                     .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
                     .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
                     .put("data_source", "open_food_facts")
+                    .put("source_reference", food.sourceReference)
             )
             val saved = JSONArray(
                 request(
