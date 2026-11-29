@@ -48,6 +48,8 @@ object GpsTrackingStore {
     private var maxSpeed = 0.0
     private var firstStepCount = -1f
     private var currentStepCount = -1f
+    private var lastDistanceStepCount = -1f
+    private var distance = 0f
     private val routePoints = StringBuilder()
 
     fun reset() = synchronized(lock) {
@@ -69,8 +71,9 @@ object GpsTrackingStore {
             val delta = old.distanceTo(location)
             val seconds = (location.time - old.time).coerceAtLeast(1L) / 1000f
             val speed = delta / seconds * 3.6
+            // GPS is used only for route quality/speed diagnostics. It must never
+            // turn vehicle travel into walking distance.
             if (delta in 1f..80f && speed <= 55.0) {
-                distance += delta
                 maxSpeed = max(maxSpeed, speed)
             }
         }
@@ -92,9 +95,30 @@ object GpsTrackingStore {
     }
 
     fun addStepCount(value: Float) = synchronized(lock) {
-        if (firstStepCount < 0f) firstStepCount = value
+        if (!value.isFinite() || value < 0f) return@synchronized
+        if (firstStepCount < 0f) {
+            firstStepCount = value
+            lastDistanceStepCount = value
+        }
         currentStepCount = value
-        _metrics.value = _metrics.value.copy(stepCount = (currentStepCount - firstStepCount).roundToInt().coerceAtLeast(0))
+        val totalSteps = (currentStepCount - firstStepCount).roundToInt().coerceAtLeast(0)
+        val newSteps = if (lastDistanceStepCount < 0f) 0
+            else (currentStepCount - lastDistanceStepCount).roundToInt().coerceAtLeast(0)
+        // Android's hardware step counter is the source of truth for distance.
+        // A GPS trace may move several kilometres on a bus; it cannot add steps.
+        // 0.72 m is a conservative default stride estimate until profile-based
+        // stride calibration is available.
+        if (newSteps > 0 && newSteps <= 300) {
+            distance += newSteps * DEFAULT_STRIDE_METERS
+            lastDistanceStepCount = currentStepCount
+        } else if (newSteps > 300) {
+            // Discard implausible sensor jumps (reboot/reset/provider glitch).
+            lastDistanceStepCount = currentStepCount
+        }
+        _metrics.value = _metrics.value.copy(
+            distanceM = distance.roundToInt(),
+            stepCount = totalSteps
+        )
     }
 }
 
@@ -187,6 +211,7 @@ class ActivityLocationService : Service() {
     }
 
     companion object {
+        private const val DEFAULT_STRIDE_METERS = 0.72f
         private const val CHANNEL_ID = "shahrvand_activity_tracking"
         private const val NOTIFICATION_ID = 7104
     }
