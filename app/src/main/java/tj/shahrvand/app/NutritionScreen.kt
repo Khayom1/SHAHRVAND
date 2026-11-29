@@ -213,6 +213,7 @@ internal fun NutritionScreen(
         RecipeCalculatorScreen(
             language = language,
             foods = foods,
+            onSearchFoods = { searchTerm -> NutritionRepository.searchFoods(searchTerm, getAccessToken()) },
             onBack = { showRecipeCalculator = false },
             onSaveMeal = { name, recipeIngredients, cookedWeight, portion ->
                 val added = NutritionRepository.addRecipeMeal(
