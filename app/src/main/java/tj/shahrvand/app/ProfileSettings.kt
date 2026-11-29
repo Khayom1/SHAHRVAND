@@ -532,7 +532,7 @@ internal fun ShahrvandSettingsDialog(
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(0.dp),
-            color = LocalShahrvandPalette.current.surface,
+            color = LocalShahrvandPalette.current.background,
             shadowElevation = 12.dp
         ) {
             Column(Modifier.fillMaxWidth().padding(17.dp)) {
