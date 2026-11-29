@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: shahrvand-android-${{ github.ref }}
+  group: shahrvand-android-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
