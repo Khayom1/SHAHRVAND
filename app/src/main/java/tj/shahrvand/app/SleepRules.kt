@@ -12,7 +12,7 @@ object SleepRules {
      * Analyses the newest sleep records (newest first). This is a screening aid,
      * not a diagnosis and not a measure of sleep quality.
      */
-    fun analyzeRecentNights(
+    internal fun analyzeRecentNights(
         minutesNewestFirst: List<Long>,
         targetMinutes: Long
     ): SleepInsight? {
