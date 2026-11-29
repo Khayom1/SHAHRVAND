@@ -67,6 +67,7 @@ private data class RecipeLineItem(
 internal fun RecipeCalculatorScreen(
     language: String,
     foods: List<FoodCatalogItem>,
+    onSearchFoods: suspend (String) -> List<FoodCatalogItem>,
     onBack: () -> Unit,
     onSaveMeal: suspend (
         displayName: String,
@@ -79,6 +80,8 @@ internal fun RecipeCalculatorScreen(
     val scope = rememberCoroutineScope()
     var recipeName by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var availableFoods by remember { mutableStateOf(foods) }
+    var searchingFoods by remember { mutableStateOf(false) }
     var lines by remember { mutableStateOf(emptyList<RecipeLineItem>()) }
     var finalWeightText by remember { mutableStateOf("") }
     var portionText by remember { mutableStateOf("250") }
@@ -113,11 +116,7 @@ internal fun RecipeCalculatorScreen(
             recipeResult.per100g.sodiumMg * portion / 100.0
         )
     } else null
-    val filteredFoods = foods.filter { food ->
-        val q = query.trim()
-        q.isBlank() || food.nameTg.contains(q, true) ||
-            food.nameRu.contains(q, true) || food.nameEn.contains(q, true)
-    }
+    val filteredFoods = availableFoods
 
     Column(
         Modifier.fillMaxSize().shahrvandCanvas(),
@@ -173,6 +172,25 @@ internal fun RecipeCalculatorScreen(
                             label = { Text(nutritionTr(language, "Маҳсулотро ҷустуҷӯ кун", "Найти продукт", "Search ingredients")) },
                             shape = RoundedCornerShape(13.dp)
                         )
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    searchingFoods = true
+                                    error = ""
+                                    try {
+                                        availableFoods = onSearchFoods(query.trim())
+                                    } catch (e: Exception) {
+                                        error = e.message ?: nutritionTr(language, "Ҷустуҷӯи маҳсулот иҷро нашуд.", "Не удалось найти продукты.", "Ingredient search failed.")
+                                    } finally {
+                                        searchingFoods = false
+                                    }
+                                }
+                            },
+                            enabled = !saving && !searchingFoods
+                        ) {
+                            if (searchingFoods) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Filled.Search, contentDescription = nutritionTr(language, "Ҷустуҷӯ", "Поиск", "Search"), tint = palette.navyLight)
+                        }
                     }
                     Text(
                         nutritionTr(language, "Аз рӯйхати маҳсулоти дорои манбаи ғизоӣ интихоб кун.", "Выбирай продукты с указанным источником данных.", "Choose foods with a documented nutrition source."),
@@ -200,7 +218,7 @@ internal fun RecipeCalculatorScreen(
             if (filteredFoods.isEmpty()) {
                 item {
                     Text(
-                        nutritionTr(language, "Маҳсулоти мувофиқ ёфт нашуд.", "Подходящие продукты не найдены.", "No matching ingredients found."),
+                        nutritionTr(language, "Маҳсулот ёфт нашуд. Тугмаи «ворид кун»-ро пахш карда, онро дастӣ илова намо.", "Продукт не найден. Нажми «добавить вручную», чтобы внести его самостоятельно.", "No match. Use “Enter it manually” to add this ingredient yourself."),
                         color = palette.muted, fontSize = 11.sp, modifier = Modifier.padding(8.dp)
                     )
                 }
