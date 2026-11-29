@@ -314,6 +314,7 @@ object NutritionRepository {
                         .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
                         .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
                         .put("data_source", if (food.source == NutritionDataSource.OPEN_FOOD_FACTS || food.id.startsWith("off:")) "open_food_facts" else "user_entered")
+                        .put("source_reference", food.sourceReference)
                 )
             } else {
                 ingredientArray.put(
