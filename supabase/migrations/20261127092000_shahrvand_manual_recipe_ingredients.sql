@@ -42,9 +42,12 @@ begin
     raise exception 'INVALID_RECIPE_NAME' using errcode = '22023';
   end if;
 
-  if jsonb_typeof(p_ingredients) is distinct from 'array'
-     or jsonb_array_length(p_ingredients) not between 1 and 30 then
-    raise exception 'INVALID_INGREDIENTS' using errcode = '22023';
+  if jsonb_typeof(p_ingredients) is distinct from 'array' then
+    raise exception 'INGREDIENTS_MUST_BE_AN_ARRAY' using errcode = '22023';
+  end if;
+
+  if jsonb_array_length(p_ingredients) not between 1 and 30 then
+    raise exception 'INGREDIENT_COUNT_OUT_OF_RANGE' using errcode = '22023';
   end if;
 
   if p_final_cooked_weight_g is null
