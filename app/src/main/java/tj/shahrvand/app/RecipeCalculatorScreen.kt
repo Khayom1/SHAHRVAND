@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -399,7 +401,7 @@ internal fun RecipeCalculatorScreen(
             onDismissRequest = { if (!saving) showManualIngredientDialog = false },
             title = { Text(nutritionTr(language, "Компоненти нав", "Новый ингредиент", "Custom ingredient")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         nutritionTr(language, "Ном ва миқдорро ворид кун. Арзишҳои ғизоӣ барои 100 грамм аз тамғаи маҳсулот ё манбаи боэътимод гирифта шаванд.", "Укажи название и количество. Пищевая ценность на 100 г — с упаковки или надёжного источника.", "Enter the name and amount. Nutrition values per 100 g should come from the package label or a reliable source."),
                         color = palette.muted, fontSize = 10.sp
