@@ -34,9 +34,27 @@ object NutritionRepository {
         withContext(Dispatchers.IO) {
             requireValidSession(accessToken)
             val term = query.trim().take(60)
-            val filter = if (term.isBlank()) "" else {
-                val encoded = URLEncoder.encode("*$term*", Charsets.UTF_8.name())
-                "&or=(name_tg.ilike.$encoded,name_ru.ilike.$encoded,name_en.ilike.$encoded)"
+            val normalized = term.lowercase()
+                .replace('ӣ', 'и')
+                .replace('ҷ', 'ч')
+                .replace('ҳ', 'х')
+            val category = when (normalized) {
+                "гушт", "гӯшт", "мясо", "meat", "fish", "protein", "гӯшту моҳӣ" -> "meat_fish_eggs"
+                "мева", "меваги", "меваҳо", "фрукты", "fruit", "fruits" -> "fruits"
+                "сабзавот", "сабзавотҳо", "овощи", "vegetable", "vegetables" -> "vegetables"
+                "равған", "равган", "масло", "oil", "oils" -> "oils"
+                "биринҷ", "биринч", "рис", "rice", "ғалладона", "крупа", "grains" -> "grains"
+                "шир", "молоко", "молочные", "dairy" -> "dairy"
+                "лӯбиё", "лӯбиёгиҳо", "бобовые", "legumes" -> "legumes_nuts"
+                else -> null
+            }
+            val filter = when {
+                term.isBlank() -> ""
+                category != null -> "&category=eq.$category"
+                else -> {
+                    val encoded = URLEncoder.encode("*$term*", Charsets.UTF_8.name())
+                    "&or=(name_tg.ilike.$encoded,name_ru.ilike.$encoded,name_en.ilike.$encoded)"
+                }
             }
             val rows = JSONArray(
                 request(
