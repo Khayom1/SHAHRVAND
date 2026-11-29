@@ -509,9 +509,12 @@ internal fun ShahrvandSettingsDialog(
         if (BuildConfig.FLAVOR == "play") {
             PlayAppUpdateManagerFactory.create(updateContext).appUpdateInfo
                 .addOnSuccessListener { info ->
+                    val availability = info.updateAvailability()
+                    val updateCanStartOrResume =
+                        availability == UpdateAvailability.UPDATE_AVAILABLE ||
+                        availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
                     playUpdateInfo = if (
-                        info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
-                        info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+                        updateCanStartOrResume && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
                     ) info else null
                     updateChecking = false
                 }
@@ -1187,6 +1190,7 @@ private object DirectApkUpdateManager {
             connection.connectTimeout = 12000
             connection.readTimeout = 12000
             connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("User-Agent", "SHAHRVAND-Android/" + BuildConfig.VERSION_NAME)
             connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IllegalStateException("Release check failed: " + connection.responseCode)
