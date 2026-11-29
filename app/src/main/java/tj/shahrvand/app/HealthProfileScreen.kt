@@ -346,7 +346,13 @@ internal fun HealthProfileScreen(
                             sexAtBirth = sexAtBirth,
                             activityLevel = activityLevel,
                             healthGoal = healthGoal,
-                            previousWeightKg = previousWeightKg
+                            previousWeightKg = previousWeightKg,
+                            waistCm = null,
+                            restingHeartRateBpm = null,
+                            bloodPressureSystolicMmhg = null,
+                            bloodPressureDiastolicMmhg = null,
+                            allergies = "",
+                            healthConditions = ""
                         )
                         previousWeightKg = parsedWeight
                         status = if (weightWasAdded) {
