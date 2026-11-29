@@ -6,6 +6,7 @@ package tj.shahrvand.app
  */
 enum class NutritionDataSource {
     USDA_FOOD_DATA_CENTRAL,
+    OPEN_FOOD_FACTS,
     TAJIK_LAB_ANALYSIS,
     MANUFACTURER_LABEL,
     RECIPE_ESTIMATE,
