@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val shahrvandKeystorePath = System.getenv("SHAHRVAND_KEYSTORE_PATH")
+val shahrvandKeystorePassword = System.getenv("SHAHRVAND_KEYSTORE_PASSWORD")
+val shahrvandKeyAlias = System.getenv("SHAHRVAND_KEY_ALIAS")
+val shahrvandKeyPassword = System.getenv("SHAHRVAND_KEY_PASSWORD")
+val hasStableReleaseSigning = listOf(
+    shahrvandKeystorePath, shahrvandKeystorePassword, shahrvandKeyAlias, shahrvandKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "tj.shahrvand.app"
     compileSdk = 36
@@ -12,8 +20,8 @@ android {
         applicationId = "tj.shahrvand.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = providers.gradleProperty("appVersionCode").orElse("3").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").orElse("1.1.0").get()
 
         buildConfigField("String", "SUPABASE_URL", "\"https://bgfcpnlxztziigrsyuqp.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_EZp3LgM4zcqtFKBUkphGaQ_FmWpyOWz\"")
@@ -37,6 +45,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasStableReleaseSigning) {
+            create("distribution") {
+                storeFile = file(shahrvandKeystorePath!!)
+                storePassword = shahrvandKeystorePassword
+                keyAlias = shahrvandKeyAlias
+                keyPassword = shahrvandKeyPassword
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -53,6 +72,7 @@ android {
 
     buildTypes {
         getByName("release") {
+            if (hasStableReleaseSigning) signingConfig = signingConfigs.getByName("distribution")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -68,7 +88,11 @@ android {
             isDebuggable = true
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasStableReleaseSigning) {
+                signingConfigs.getByName("distribution")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
