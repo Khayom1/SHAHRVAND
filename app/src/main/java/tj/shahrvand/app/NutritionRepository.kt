@@ -48,19 +48,13 @@ object NutritionRepository {
                 "лӯбиё", "лӯбиёгиҳо", "бобовые", "legumes" -> "legumes_nuts"
                 else -> null
             }
-            val filter = when {
-                term.isBlank() -> ""
-                category != null -> "&category=eq.$category"
-                else -> {
-                    val encoded = URLEncoder.encode("*$term*", Charsets.UTF_8.name())
-                    "&or=(name_tg.ilike.$encoded,name_ru.ilike.$encoded,name_en.ilike.$encoded)"
-                }
-            }
             val rows = JSONArray(
                 request(
-                    "/rest/v1/shahrvand_food_catalog?select=id,name_tg,name_ru,name_en,category,preparation_state,energy_kcal_per_100g,protein_g_per_100g,carbohydrate_g_per_100g,fat_g_per_100g,fiber_g_per_100g,sodium_mg_per_100g,data_source,source_reference,verified_at,is_locally_verified&is_active=eq.true$filter&order=name_tg.asc&limit=100",
-                    "GET",
-                    accessToken
+                    "/rest/v1/rpc/shahrvand_search_foods",
+                    "POST",
+                    accessToken,
+                    JSONObject().put("p_query", term).put("p_limit", 80),
+                    null
                 )
             )
             val localFoods = buildList {
@@ -70,9 +64,9 @@ object NutritionRepository {
                     if (food.isUsableForCalculation()) add(food)
                 }
             }
-            if (term.length < 2) return@withContext localFoods
-            val externalFoods = runCatching { searchOpenFoodFacts(term) }.getOrDefault(emptyList())
-            (localFoods + externalFoods).distinctBy { it.id }.take(80)
+            if (localFoods.isNotEmpty() || term.length < 2) return@withContext localFoods
+            // External product lookup is only a fallback, not an every-keystroke request.
+            searchOpenFoodFacts(term).take(30)
         }
 
     /**
