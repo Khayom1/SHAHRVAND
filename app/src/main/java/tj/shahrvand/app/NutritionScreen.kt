@@ -109,6 +109,8 @@ internal fun nutritionSourceLabel(language: String, source: NutritionDataSource)
 }
 
 private fun mealSourceLabel(language: String, snapshot: String): String = when {
+    snapshot.contains("\"open_food_facts\"") ->
+        "Open Food Facts"
     snapshot.contains("\"user_entered\"") ->
         nutritionTr(language, "Компонентҳои дастӣ воридшуда", "Ингредиенты введены вручную", "Manually entered ingredients")
     snapshot.startsWith("{") ->
