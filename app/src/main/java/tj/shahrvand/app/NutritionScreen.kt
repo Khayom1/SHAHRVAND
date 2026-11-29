@@ -34,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -94,6 +95,7 @@ internal fun macroSummary(language: String, protein: Double, carbs: Double, fat:
 
 internal fun nutritionSourceLabel(language: String, source: NutritionDataSource): String = when (source) {
     NutritionDataSource.USDA_FOOD_DATA_CENTRAL -> "USDA FoodData Central"
+    NutritionDataSource.OPEN_FOOD_FACTS -> "Open Food Facts"
     NutritionDataSource.TAJIK_LAB_ANALYSIS ->
         nutritionTr(language, "Таҳлили лаборатории Тоҷикистон", "Лабораторный анализ Таджикистана", "Tajikistan laboratory analysis")
     NutritionDataSource.MANUFACTURER_LABEL ->
@@ -107,6 +109,10 @@ internal fun nutritionSourceLabel(language: String, source: NutritionDataSource)
 }
 
 private fun mealSourceLabel(language: String, snapshot: String): String = when {
+    snapshot.contains("\"open_food_facts\"") ->
+        "Open Food Facts"
+    snapshot.contains("\"user_entered\"") ->
+        nutritionTr(language, "Компонентҳои дастӣ воридшуда", "Ингредиенты введены вручную", "Manually entered ingredients")
     snapshot.startsWith("{") ->
         nutritionTr(language, "Ҳисоби дорухат", "Расчёт рецепта", "Recipe calculation")
     snapshot.startsWith("usda_fdc:") -> "USDA FoodData Central"
@@ -176,6 +182,12 @@ internal fun NutritionScreen(
         sodiumMg = meals.sumOf { it.nutrients.sodiumMg }
     )
     val waterTotal = waterLogs.sumOf { it.volumeMl }
+    val hydrationReference = healthSnapshot?.profile?.let { profile ->
+        HealthAssessment.estimateDailyHydrationReference(age, profile.sexAtBirth)
+    }
+    val hydrationProgress = hydrationReference?.let { reference ->
+        (waterTotal.toFloat() / reference.beverageWaterMl.toFloat()).coerceIn(0f, 1f)
+    } ?: 0f
     val restingEnergyKcal = healthSnapshot?.let { snapshot ->
         val profile = snapshot.profile
         val measurement = snapshot.latestMeasurement
@@ -188,11 +200,25 @@ internal fun NutritionScreen(
             )
         } else null
     }
+    val maintenanceEnergyKcal = healthSnapshot?.let { snapshot ->
+        val profile = snapshot.profile
+        val measurement = snapshot.latestMeasurement
+        if (profile != null && measurement != null) {
+            HealthAssessment.estimateMaintenanceEnergyKcalPerDay(
+                ageYears = age,
+                heightCm = profile.heightCm,
+                weightKg = measurement.weightKg,
+                sexAtBirth = profile.sexAtBirth,
+                activityLevel = profile.activityLevel
+            )
+        } else null
+    }
 
     if (showRecipeCalculator) {
         RecipeCalculatorScreen(
             language = language,
             foods = foods,
+            onSearchFoods = { searchTerm -> NutritionRepository.searchFoods(searchTerm, getAccessToken()) },
             onBack = { showRecipeCalculator = false },
             onSaveMeal = { name, recipeIngredients, cookedWeight, portion ->
                 val added = NutritionRepository.addRecipeMeal(
@@ -265,12 +291,21 @@ internal fun NutritionScreen(
                         MacroPill(language, nutritionTr(language, "Равған", "Жиры", "Fat"), totals.fatG, Color(0xFF9B77D8), Modifier.weight(1f))
                     }
                     Text(
-                        nutritionTr(
-                            language,
-                            "Ҳадафи калориявӣ ҳоло таъин нашудааст. Ин танҳо ҷамъбасти сабтҳои воридкардаи туст.",
-                            "Цель по калориям пока не задана. Это только сумма внесённых тобой записей.",
-                            "No calorie target is set yet. This is only the total from meals you have logged."
-                        ),
+                        if (maintenanceEnergyKcal != null) {
+                            nutritionTr(
+                                language,
+                                "Тахмини нигоҳ доштани вазн: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " ккал/рӯз. Ин ҳисоб тахминӣ аст.",
+                                "Оценка для поддержания веса: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " ккал/день. Это приблизительный расчёт.",
+                                "Estimated maintenance: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " kcal/day. This is an estimate."
+                            )
+                        } else {
+                            nutritionTr(
+                                language,
+                                "Меъёри шахсӣ ҳоло ҳисоб намешавад. Маълумоти профил ё меъёрҳои махсуси синну сол заруранд.",
+                                "Персональная оценка пока недоступна. Нужны данные профиля или специальные возрастные нормы.",
+                                "A personalised estimate is unavailable; profile data or age-specific guidance is needed."
+                            )
+                        },
                         color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
                     )
                 }
@@ -285,7 +320,7 @@ internal fun NutritionScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            nutritionTr(language, "АРЗЁБИИ ЭНЕРГИЯ ДАР ҲОЛАТИ ОРОМӢ", "РАСХОД ЭНЕРГИИ В ПОКОЕ", "RESTING ENERGY EXPENDITURE"),
+                            nutritionTr(language, "АРЗЁБИИ ЭНЕРГИЯИ РӮЗОНА", "ОЦЕНКА СУТОЧНОЙ ЭНЕРГИИ", "DAILY ENERGY ESTIMATE"),
                             color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
                         )
                         if (restingEnergyKcal != null) {
@@ -305,6 +340,33 @@ internal fun NutritionScreen(
                                 ),
                                 color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
                             )
+                            if (maintenanceEnergyKcal != null) {
+                                Text(
+                                    nutritionTr(language, "Нигоҳ доштани вазн: ~", "Поддержание веса: ~", "Estimated maintenance: ~") +
+                                        String.format(Locale.US, "%.0f", maintenanceEnergyKcal) +
+                                        nutritionTr(language, " ккал/рӯз", " ккал/день", " kcal/day"),
+                                    color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    nutritionTr(
+                                        language,
+                                        "Ҳисоб бо назардошти фаъолияти ҳаррӯза анҷом шуд. Ин ҳадафи ҳатмӣ нест ва барои кам ё зиёд кардани вазн тавсия намедиҳад.",
+                                        "Расчёт учитывает ежедневную активность. Это не обязательная норма и не рекомендация для снижения или набора веса.",
+                                        "Calculated using daily activity. This is not a required intake or a recommendation to lose or gain weight."
+                                    ),
+                                    color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
+                                )
+                            } else {
+                                Text(
+                                    nutritionTr(
+                                        language,
+                                        "Барои меъёри нигоҳдории вазн сатҳи фаъолиятро дар профил пур кун.",
+                                        "Для оценки поддержания веса укажи уровень активности в профиле.",
+                                        "Complete your activity level in the health profile for a maintenance estimate."
+                                    ),
+                                    color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
+                                )
+                            }
                             Text(
                                 nutritionTr(language, "Формула: Mifflin–St Jeor · тахминӣ", "Формула: Mifflin–St Jeor · оценка", "Mifflin–St Jeor equation · estimate"),
                                 color = palette.navyLight, fontSize = 9.sp, fontWeight = FontWeight.SemiBold
@@ -476,6 +538,59 @@ internal fun NutritionScreen(
                             Spacer(Modifier.weight(1f))
                             Text("${waterTotal} мл", color = palette.navyLight, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
+                        if (hydrationReference != null) {
+                            Text(
+                                nutritionTr(language, "Ҳадафи тахминии нӯшокиҳо", "Ориентир по напиткам", "Estimated beverage reference"),
+                                color = palette.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    "${hydrationReference.beverageWaterMl} мл",
+                                    color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    nutritionTr(language, "дар як рӯз", "в день", "per day"),
+                                    color = palette.muted, fontSize = 10.sp, modifier = Modifier.padding(bottom = 3.dp)
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { hydrationProgress },
+                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                                color = Color(0xFF438FDD),
+                                trackColor = palette.surfaceVariant
+                            )
+                            Text(
+                                nutritionTr(
+                                    language,
+                                    "Оби одии сабтшуда: ${waterTotal} мл аз ${hydrationReference.beverageWaterMl} мл. Ҳадаф аз меъёрҳои синну сол ва ҷинси биологӣ гирифта шудааст; он танҳо оби холис нест ва ҳатмӣ ё дақиқ барои ҳар шахс нест.",
+                                    "Записанная обычная вода: ${waterTotal} мл из ${hydrationReference.beverageWaterMl} мл. Ориентир основан на возрасте и биологическом поле; это не только чистая вода и не обязательная точная норма.",
+                                    "Plain water logged: ${waterTotal} ml of ${hydrationReference.beverageWaterMl} ml. This reference is based on age and sex; it includes beverages, not only plain water, and is not an exact requirement."
+                                ),
+                                color = palette.muted, fontSize = 10.sp, lineHeight = 14.sp
+                            )
+                            val activity = healthSnapshot?.profile?.activityLevel
+                            if (activity == "moderate" || activity == "high") {
+                                Text(
+                                    nutritionTr(
+                                        language,
+                                        "Бо фаъолияти ҷисмонии зиёд, арақкунӣ ё ҳавои гарм талафи моеъ бештар мешавад. Ҳангоми машқ ва баъди он мувофиқи ташнагӣ моеъро барқарор кун.",
+                                        "При высокой физической активности, потоотделении и жаре потери жидкости увеличиваются. Во время и после нагрузки восполняй жидкость с учётом жажды.",
+                                        "More activity, sweating and hot weather increase fluid losses. Replace fluids during and after exercise according to thirst."
+                                    ),
+                                    color = palette.navyLight, fontSize = 10.sp, lineHeight = 14.sp
+                                )
+                            }
+                        } else {
+                            Text(
+                                nutritionTr(
+                                    language,
+                                    "Барои ҳисоб синну сол ва ҷинси биологиро дар профили саломатӣ пур кун.",
+                                    "Чтобы рассчитать ориентир, заполни возраст и биологический пол в профиле здоровья.",
+                                    "Complete your age and sex at birth in the health profile to calculate a reference."
+                                ),
+                                color = palette.muted, fontSize = 10.sp, lineHeight = 14.sp
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(200, 250, 500).forEach { amount ->
                                 OutlinedButton(
@@ -522,7 +637,12 @@ internal fun NutritionScreen(
                             }
                         }
                         Text(
-                            nutritionTr(language, "Меъёри об барои ҳама яксон нест; ҳаҷми умумиро танҳо ҳамчун сабти нӯшидан нишон медиҳем.", "Потребность в воде индивидуальна; здесь показан только записанный объём.", "Water needs vary; this shows only the volume you logged."),
+                            nutritionTr(
+                                language,
+                                "Ҳисобкунак танҳо оби одиро сабт мекунад; чой, шир ва дигар нӯшокиҳо ба ҳисобкунак илова нашудаанд. Мева, сабзавот ва ғизо низ об доранд. Дар бемориҳои гурда ё дил, ҳомиладорӣ, ширмаконӣ ё маҳдудияти моеъ меъёрро бо духтур муайян кун; обро маҷбуран зиёд нанӯш.",
+                                "Счётчик записывает только обычную воду; чай, молоко и другие напитки здесь не учитываются. Фрукты, овощи и пища тоже содержат воду. При болезнях почек или сердца, беременности, грудном вскармливании или ограничении жидкости согласуй норму с врачом; не заставляй себя пить сверх меры.",
+                                "This tracker logs plain water only; tea, milk and other drinks are not included. Food also contains water. If you have kidney or heart disease, are pregnant or breastfeeding, or have a fluid restriction, ask a clinician for an individual target; do not force excess water."
+                            ),
                             color = palette.muted, fontSize = 10.sp, lineHeight = 14.sp
                         )
                     }

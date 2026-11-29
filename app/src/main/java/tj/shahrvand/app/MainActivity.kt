@@ -67,8 +67,23 @@ private const val PREFS_NAME = "shahrvand_v1"
 private const val DAILY_TARGET = 3
 
 class MainActivity : ComponentActivity() {
+    private val stepPermissionRequest = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startStepTrackingService()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 29 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.ACTIVITY_RECOGNITION
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            stepPermissionRequest.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        } else {
+            startStepTrackingService()
+        }
         window.statusBarColor = android.graphics.Color.rgb(10, 12, 17)
         window.navigationBarColor = android.graphics.Color.rgb(10, 12, 17)
         if (android.os.Build.VERSION.SDK_INT >= 29) {
@@ -94,6 +109,14 @@ class MainActivity : ComponentActivity() {
             }
             ShahrvandTheme(themeMode) { ShahrvandApp() }
         }
+    }
+
+    private fun startStepTrackingService() {
+        val sensor = (getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+            .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return
+        androidx.core.content.ContextCompat.startForegroundService(
+            this, android.content.Intent(this, ActivityLocationService::class.java)
+        )
     }
 }
 

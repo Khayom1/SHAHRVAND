@@ -34,25 +34,113 @@ object NutritionRepository {
         withContext(Dispatchers.IO) {
             requireValidSession(accessToken)
             val term = query.trim().take(60)
-            val filter = if (term.isBlank()) "" else {
-                val encoded = URLEncoder.encode("*$term*", Charsets.UTF_8.name())
-                "&or=(name_tg.ilike.$encoded,name_ru.ilike.$encoded,name_en.ilike.$encoded)"
+            val normalized = term.lowercase()
+                .replace('ӣ', 'и')
+                .replace('ҷ', 'ч')
+                .replace('ҳ', 'х')
+            val category = when (normalized) {
+                "гушт", "гӯшт", "мясо", "meat", "fish", "protein", "гӯшту моҳӣ" -> "meat_fish_eggs"
+                "мева", "меваги", "меваҳо", "фрукты", "fruit", "fruits" -> "fruits"
+                "сабзавот", "сабзавотҳо", "овощи", "vegetable", "vegetables" -> "vegetables"
+                "равған", "равган", "масло", "oil", "oils" -> "oils"
+                "биринҷ", "биринч", "рис", "rice", "ғалладона", "крупа", "grains" -> "grains"
+                "шир", "молоко", "молочные", "dairy" -> "dairy"
+                "лӯбиё", "лӯбиёгиҳо", "бобовые", "legumes" -> "legumes_nuts"
+                else -> null
             }
             val rows = JSONArray(
                 request(
-                    "/rest/v1/shahrvand_food_catalog?select=id,name_tg,name_ru,name_en,category,preparation_state,energy_kcal_per_100g,protein_g_per_100g,carbohydrate_g_per_100g,fat_g_per_100g,fiber_g_per_100g,sodium_mg_per_100g,data_source,source_reference,verified_at,is_locally_verified&is_active=eq.true$filter&order=name_tg.asc&limit=60",
-                    "GET",
-                    accessToken
+                    "/rest/v1/rpc/shahrvand_search_foods",
+                    "POST",
+                    accessToken,
+                    JSONObject().put("p_query", term).put("p_limit", 80),
+                    null
                 )
             )
-            buildList {
+            val localFoods = buildList {
                 for (i in 0 until rows.length()) {
                     val row = rows.optJSONObject(i) ?: continue
                     val food = row.toFoodCatalogItem()
                     if (food.isUsableForCalculation()) add(food)
                 }
             }
+            if (localFoods.isNotEmpty() || term.length < 2) return@withContext localFoods
+            // External product lookup is only a fallback, not an every-keystroke request.
+            searchOpenFoodFacts(term).take(30)
         }
+
+    /**
+     * Open Food Facts broadens discovery beyond the small curated local catalogue.
+     * Only products with a complete per-100 g nutrition panel are accepted.
+     */
+    private fun searchOpenFoodFacts(term: String): List<FoodCatalogItem> {
+        val url = URL("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" +
+            URLEncoder.encode(term, Charsets.UTF_8.name()) +
+            "&search_simple=1&action=process&json=1&page_size=30&fields=code,product_name,product_name_en,product_name_ru,brands,nutriments,categories")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 10_000
+            setRequestProperty("User-Agent", "SHAHRVAND/1.0 (https://github.com/Khayom1/SHAHRVAND)")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (connection.responseCode !in 200..299) return emptyList()
+            val payload = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val products = payload.optJSONArray("products") ?: return emptyList()
+            return buildList {
+                for (i in 0 until products.length()) {
+                    val product = products.optJSONObject(i) ?: continue
+                    val code = product.optString("code").trim()
+                    val name = product.optString("product_name").trim()
+                    val nutrients = product.optJSONObject("nutriments") ?: continue
+                    val kcal = nutrients.optDouble("energy-kcal_100g", Double.NaN)
+                        .takeIf { it.isFinite() } ?: run {
+                            val kj = nutrients.optDouble("energy_100g", Double.NaN)
+                            if (kj.isFinite()) kj / 4.184 else Double.NaN
+                        }
+                    val protein = nutrients.optDouble("proteins_100g", Double.NaN)
+                    val carbs = nutrients.optDouble("carbohydrates_100g", Double.NaN)
+                    val fat = nutrients.optDouble("fat_100g", Double.NaN)
+                    if (code.isBlank() || name.isBlank() ||
+                        listOf(kcal, protein, carbs, fat).any { !it.isFinite() || it < 0.0 } ||
+                        kcal > 1000 || protein > 100 || carbs > 100 || fat > 100
+                    ) continue
+                    val brand = product.optString("brands").trim()
+                    val categories = product.optString("categories").lowercase()
+                    val category = when {
+                        "beverage" in categories || "drink" in categories -> "beverage"
+                        "dairy" in categories || "cheese" in categories -> "dairy"
+                        "meat" in categories || "fish" in categories -> "protein"
+                        "snack" in categories || "cereal" in categories -> "snack"
+                        else -> "packaged"
+                    }
+                    val display = if (brand.isNotBlank()) "$name ($brand)" else name
+                    add(
+                        FoodCatalogItem(
+                            id = "off:$code",
+                            nameTg = display,
+                            nameRu = product.optString("product_name_ru").ifBlank { display },
+                            nameEn = product.optString("product_name_en").ifBlank { name },
+                            category = category,
+                            preparationState = FoodPreparationState.AS_SOLD,
+                            nutrientsPer100g = FoodNutrients(
+                                kcal, protein, carbs, fat,
+                                nutrients.optDouble("fiber_100g", 0.0).coerceAtLeast(0.0),
+                                nutrients.optDouble("sodium_100g", 0.0).coerceAtLeast(0.0) * 1000.0
+                            ),
+                            source = NutritionDataSource.OPEN_FOOD_FACTS,
+                            sourceReference = "openfoodfacts:$code",
+                            verifiedAt = null,
+                            isLocallyVerified = false
+                        )
+                    )
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     suspend fun loadTodayMeals(accessToken: String): List<MealLogRecord> =
         withContext(Dispatchers.IO) {
@@ -99,6 +187,52 @@ object NutritionRepository {
         accessToken: String
     ): MealLogRecord = withContext(Dispatchers.IO) {
         requireValidSession(accessToken)
+        if (food.source == NutritionDataSource.OPEN_FOOD_FACTS || food.id.startsWith("off:")) {
+            require(displayName.trim().isNotEmpty() && displayName.trim().length <= 160) {
+                "Номи хӯрок нодуруст аст."
+            }
+            require(NutritionCalculator.forFoodPortion(food, portionGrams) != null) {
+                "Миқдор ё маълумоти ғизоӣ нодуруст аст."
+            }
+            val oneFoodIngredient = JSONArray().put(
+                JSONObject()
+                    .put("custom_name", food.nameTg)
+                    .put("amount_g", portionGrams)
+                    .put("energy_kcal_per_100g", food.nutrientsPer100g.energyKcal)
+                    .put("protein_g_per_100g", food.nutrientsPer100g.proteinG)
+                    .put("carbohydrate_g_per_100g", food.nutrientsPer100g.carbohydrateG)
+                    .put("fat_g_per_100g", food.nutrientsPer100g.fatG)
+                    .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
+                    .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
+                    .put("data_source", "open_food_facts")
+                    .put("source_reference", food.sourceReference)
+            )
+            val saved = JSONArray(
+                request(
+                    "/rest/v1/rpc/shahrvand_add_recipe_meal",
+                    "POST",
+                    accessToken,
+                    JSONObject()
+                        .put("p_display_name", displayName.trim())
+                        .put("p_ingredients", oneFoodIngredient)
+                        .put("p_final_cooked_weight_g", portionGrams)
+                        .put("p_portion_g", portionGrams),
+                    null
+                )
+            ).optJSONObject(0) ?: throw IllegalStateException("Сервер сабти хӯрокро барнагардонд.")
+            return@withContext MealLogRecord(
+                id = saved.optString("id"),
+                itemName = saved.optString("item_name_snapshot"),
+                portionGrams = saved.optDouble("portion_g"),
+                nutrients = NutritionTotals(
+                    saved.optDouble("energy_kcal"), saved.optDouble("protein_g"),
+                    saved.optDouble("carbohydrate_g"), saved.optDouble("fat_g"),
+                    saved.optDouble("fiber_g"), saved.optDouble("sodium_mg")
+                ),
+                sourceSnapshot = saved.optString("source_snapshot"),
+                loggedAt = saved.optString("logged_at")
+            )
+        }
         require(displayName.trim().isNotEmpty() && displayName.trim().length <= 160) {
             "Номи хӯрок нодуруст аст."
         }
@@ -159,11 +293,31 @@ object NutritionRepository {
 
         val ingredientArray = JSONArray()
         ingredients.forEach { ingredient ->
-            ingredientArray.put(
-                JSONObject()
-                    .put("food_id", ingredient.food.id)
-                    .put("amount_g", ingredient.amountGrams)
-            )
+            val food = ingredient.food
+            if (food.source == NutritionDataSource.USER_ENTERED ||
+                food.source == NutritionDataSource.OPEN_FOOD_FACTS ||
+                food.id.startsWith("manual:") || food.id.startsWith("off:")
+            ) {
+                ingredientArray.put(
+                    JSONObject()
+                        .put("custom_name", food.nameTg)
+                        .put("amount_g", ingredient.amountGrams)
+                        .put("energy_kcal_per_100g", food.nutrientsPer100g.energyKcal)
+                        .put("protein_g_per_100g", food.nutrientsPer100g.proteinG)
+                        .put("carbohydrate_g_per_100g", food.nutrientsPer100g.carbohydrateG)
+                        .put("fat_g_per_100g", food.nutrientsPer100g.fatG)
+                        .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
+                        .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
+                        .put("data_source", if (food.source == NutritionDataSource.OPEN_FOOD_FACTS || food.id.startsWith("off:")) "open_food_facts" else "user_entered")
+                        .put("source_reference", food.sourceReference)
+                )
+            } else {
+                ingredientArray.put(
+                    JSONObject()
+                        .put("food_id", food.id)
+                        .put("amount_g", ingredient.amountGrams)
+                )
+            }
         }
         val returned = JSONArray(
             request(
