@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -389,15 +390,15 @@ private fun ShahrvandApp() {
                 Icons.Filled.AccountCircle
             )
             Surface(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 7.dp),
-                shape = RoundedCornerShape(25.dp),
-                color = LocalShahrvandPalette.current.surface.copy(alpha = 0.98f),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                shape = RoundedCornerShape(topStart = 17.dp, topEnd = 17.dp),
+                color = LocalShahrvandPalette.current.background,
                 contentColor = Ink,
                 border = BorderStroke(1.dp, LocalShahrvandPalette.current.border),
-                shadowElevation = 3.dp
+                shadowElevation = 0.dp
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -868,11 +869,15 @@ private fun HomeScreen(
         }
         val todayLabel = LocalDate.now(ZoneId.of("Asia/Dushanbe"))
             .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", dateLocale))
+        val hour = LocalTime.now(ZoneId.of("Asia/Dushanbe")).hour
+        val greetingTg = when { hour < 12 -> "Субҳ ба хайр, "; hour < 18 -> "Рӯзи хуш, "; else -> "Шоми хуш, " }
+        val greetingRu = when { hour < 12 -> "Доброе утро, "; hour < 18 -> "Добрый день, "; else -> "Добрый вечер, " }
+        val greetingEn = when { hour < 12 -> "Good morning, "; hour < 18 -> "Good afternoon, "; else -> "Good evening, " }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(todayLabel.replaceFirstChar { if (it.isLowerCase()) it.titlecase(dateLocale) else it.toString() },
                 color = palette.muted, fontSize = 11.sp)
             Text(
-                tr(language, "Субҳ ба хайр, ", "Доброе утро, ", "Good morning, ") + citizenName + "!",
+                tr(language, greetingTg, greetingRu, greetingEn) + citizenName + "!",
                 color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1
             )
         }
