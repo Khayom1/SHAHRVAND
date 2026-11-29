@@ -35,6 +35,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 private val ProfileNavy: Color @Composable get() = LocalShahrvandPalette.current.navy
 private val ProfileNavyText: Color @Composable get() = LocalShahrvandPalette.current.navyText
@@ -478,7 +489,7 @@ internal fun ShahrvandSettingsDialog(
     var message by remember { mutableStateOf("") }
     var messageIsError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var settingsSection by remember { mutableStateOf("account") }
+    var settingsSection by remember { mutableStateOf("home") }
     val settingsScrollState = rememberScrollState()
     LaunchedEffect(settingsSection) { settingsScrollState.scrollTo(0) }
 
@@ -487,9 +498,8 @@ internal fun ShahrvandSettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.90f)
-                .padding(horizontal = 13.dp).heightIn(min = 300.dp, max = 740.dp),
-            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(0.dp),
             color = LocalShahrvandPalette.current.surface,
             shadowElevation = 12.dp
         ) {
@@ -506,18 +516,20 @@ internal fun ShahrvandSettingsDialog(
                     }
                 }
                 HorizontalDivider(color = ProfileBorder, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    val sections = listOf(
-                        "account" to profileTr(language, "Ҳисоб", "Аккаунт", "Account"),
-                        "appearance" to profileTr(language, "Намуд", "Вид", "Look"),
-                        "security" to profileTr(language, "Амният", "Защита", "Security")
-                    )
-                    sections.forEachIndexed { index, (key, label) ->
-                        SegmentedButton(
-                            selected = settingsSection == key,
-                            onClick = { settingsSection = key },
-                            shape = SegmentedButtonDefaults.itemShape(index, sections.size)
-                        ) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                if (settingsSection != "home") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { settingsSection = "home" }) {
+                            Text("‹ " + profileTr(language, "Танзимот", "Настройки", "Settings"))
+                        }
+                        Text(
+                            when (settingsSection) {
+                                "account" -> profileTr(language, "Ҳисоб ва профил", "Аккаунт и профиль", "Account and profile")
+                                "appearance" -> profileTr(language, "Намуд ва намоиш", "Вид и оформление", "Appearance")
+                                "security" -> profileTr(language, "Амният ва махфият", "Безопасность и конфиденциальность", "Security and privacy")
+                                else -> profileTr(language, "Навсозии барнома", "Обновление приложения", "App updates")
+                            },
+                            color = ProfileNavyText, fontWeight = FontWeight.Bold, fontSize = 16.sp
+                        )
                     }
                 }
 
@@ -525,6 +537,30 @@ internal fun ShahrvandSettingsDialog(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(settingsScrollState),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
+                    if (settingsSection == "home") {
+                        Text(
+                            profileTr(language, "Танзимоти барнома", "Настройки приложения", "App settings"),
+                            color = ProfileNavyText, fontSize = 20.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(top = 14.dp, bottom = 5.dp)
+                        )
+                        SettingsCategoryCard("👤",
+                            profileTr(language, "Ҳисоб ва профил", "Аккаунт и профиль", "Account and profile"),
+                            profileTr(language, "Ном, логин, парол ва маълумоти ҳисоб", "Имя, логин, пароль и данные аккаунта", "Name, username, password and account details")
+                        ) { settingsSection = "account" }
+                        SettingsCategoryCard("🎨",
+                            profileTr(language, "Намуд ва намоиш", "Вид и оформление", "Appearance"),
+                            profileTr(language, "Забон, мавзӯъ, андоза ва навъи ҳуруф", "Язык, тема, размер и тип шрифта", "Language, theme, font size and type")
+                        ) { settingsSection = "appearance" }
+                        SettingsCategoryCard("🛡️",
+                            profileTr(language, "Амният ва махфият", "Безопасность и конфиденциальность", "Security and privacy"),
+                            profileTr(language, "Идоракунии маълумот ва сессияи ҳисоб", "Управление данными и сессией аккаунта", "Data management and account session")
+                        ) { settingsSection = "security" }
+                        SettingsCategoryCard("⬇️",
+                            profileTr(language, "Навсозии барнома", "Обновление приложения", "App updates"),
+                            profileTr(language, "Санҷиши версияи охирини SHAHRVAND", "Проверка последней версии SHAHRVAND", "Check for the latest SHAHRVAND version")
+                        ) { settingsSection = "updates" }
+                        ProfileInfoRow(profileTr(language, "Версияи ҷорӣ", "Текущая версия", "Current version"), BuildConfig.VERSION_NAME)
+                    }
                     if (settingsSection == "account") {
                     ProfileSectionTitle(profileTr(language, "Ҳисоб ва профил", "Аккаунт и профиль", "Account and profile"))
                     OutlinedTextField(
@@ -762,6 +798,8 @@ internal fun ShahrvandSettingsDialog(
                     }
                     }
 
+                    if (settingsSection == "updates") { AppUpdateSettings(language) }
+
                     if (settingsSection == "security") {
                     ProfileSectionTitle(profileTr(language, "Амният ва махфият", "Безопасность и конфиденциальность", "Security and privacy"))
                     ProfileSecurityLine(profileTr(language, "Парол дар танзимоти одии телефон нигоҳ дошта намешавад; санҷиш тавассути Supabase Auth аст.",
@@ -857,6 +895,178 @@ internal fun ShahrvandSettingsDialog(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingsCategoryCard(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.surfaceVariant),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalShahrvandPalette.current.border)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 22.sp)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = ProfileInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = ProfileMuted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+            Text("›", color = ProfileMuted, fontSize = 25.sp)
+        }
+    }
+}
+
+@Composable
+private fun AppUpdateSettings(language: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var update by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var checking by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("") }
+    var downloadId by remember { mutableStateOf<Long?>(null) }
+    var downloadReady by remember { mutableStateOf(false) }
+    val dm = remember(context) { context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+
+    suspend fun checkForUpdate() {
+        checking = true
+        message = ""
+        try {
+            update = AppUpdateManager.checkLatest()
+            message = if (update == null) profileTr(language,
+                "Барнома нав аст. Навсозӣ ҳоло дастрас нест.",
+                "Установлена последняя версия. Обновление пока недоступно.",
+                "The app is up to date. No update is available.")
+            else profileTr(language, "Версияи нав дастрас аст: ", "Доступна новая версия: ", "A new version is available: ") + update!!.versionName
+        } catch (_: Exception) {
+            update = null
+            message = profileTr(language, "Санҷиши навсозӣ иҷро нашуд. Интернетро санҷед.",
+                "Не удалось проверить обновление. Проверьте интернет.",
+                "Could not check for updates. Check your internet connection.")
+        }
+        checking = false
+    }
+
+    LaunchedEffect(Unit) { checkForUpdate() }
+    LaunchedEffect(downloadId) {
+        val id = downloadId ?: return@LaunchedEffect
+        while (true) {
+            dm.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            downloadReady = true
+                            message = profileTr(language, "Файли навсозӣ омода аст. Барои насб тугмаро зер кун.",
+                                "Файл обновления загружен. Нажмите кнопку установки.",
+                                "Update downloaded. Tap install to continue.")
+                            return@LaunchedEffect
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            message = profileTr(language, "Боргирӣ ноком шуд. Аз нав кӯшиш кун.",
+                                "Загрузка не удалась. Попробуйте ещё раз.",
+                                "Download failed. Please try again.")
+                            downloadId = null
+                            return@LaunchedEffect
+                        }
+                    }
+                }
+            }
+            delay(900)
+        }
+    }
+
+    ProfileSectionTitle(profileTr(language, "Навсозии SHAHRVAND", "Обновление SHAHRVAND", "SHAHRVAND update"))
+    Text(profileTr(language,
+        "Танҳо версияи расмии нав санҷида мешавад. Агар навсозӣ набошад, тугмаи боргирӣ пайдо намешавад.",
+        "Проверяется только официальный новый релиз. Если обновления нет, кнопка загрузки не появится.",
+        "Only an official newer release is checked. If no update exists, the download button stays hidden."),
+        color = ProfileMuted, fontSize = 12.sp, lineHeight = 18.sp)
+    if (checking) Row(verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(profileTr(language, "Санҷида истодааст…", "Проверка…", "Checking…"), color = ProfileMuted)
+    }
+    if (message.isNotBlank()) Text(message, color = ProfileInk, fontSize = 12.sp, lineHeight = 17.sp)
+    if (update != null && !downloadReady) {
+        Button(onClick = {
+            val request = DownloadManager.Request(Uri.parse(update!!.apkUrl))
+                .setTitle("SHAHRVAND " + update!!.versionName)
+                .setDescription(profileTr(language, "Боргирии навсозии расмӣ", "Загрузка официального обновления", "Downloading official update"))
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "shahrvand-update.apk")
+            downloadReady = false
+            downloadId = dm.enqueue(request)
+            message = profileTr(language, "Боргирии як файли APK оғоз шуд…",
+                "Началась загрузка одного APK-файла…", "Downloading one APK file…")
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text(profileTr(language, "Боргирӣ ва навсозӣ", "Скачать и обновить", "Download update"))
+        }
+    }
+    if (downloadReady && downloadId != null) {
+        Button(onClick = {
+            val uri = dm.getUriForDownloadedFile(downloadId!!)
+            if (uri == null) {
+                message = profileTr(language, "Файли навсозӣ ёфт нашуд. Боз боргирӣ кун.",
+                    "Файл обновления не найден. Загрузите его снова.", "Update file not found. Download it again.")
+            } else if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                message = profileTr(language, "Иҷозати насб аз ин манбаъро фаъол кун ва баргард.",
+                    "Разрешите установку из этого источника и вернитесь сюда.",
+                    "Allow installs from this source, then return here.")
+            } else {
+                context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                })
+            }
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text(profileTr(language, "Насб кардани версияи нав", "Установить новую версию", "Install new version"))
+        }
+    }
+    OutlinedButton(onClick = { checking = true; update = null; message = ""; /* refreshed by composition below */ },
+        modifier = Modifier.fillMaxWidth(), enabled = !checking) {
+        Text(profileTr(language, "Санҷиши дубора", "Проверить снова", "Check again"))
+    }
+}
+
+private data class AppUpdateInfo(val versionName: String, val versionCode: Int, val apkUrl: String)
+
+private object AppUpdateManager {
+    suspend fun checkLatest(): AppUpdateInfo? = withContext(Dispatchers.IO) {
+        val connection = URL("https://api.github.com/repos/Khayom1/SHAHRVAND/releases/latest")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IllegalStateException("Release check failed: " + connection.responseCode)
+            }
+            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val tag = json.optString("tag_name").removePrefix("v").removePrefix("V")
+            val assets = json.optJSONArray("assets") ?: return@withContext null
+            var assetUrl: String? = null
+            var releaseCode = -1
+            for (index in 0 until assets.length()) {
+                val asset = assets.getJSONObject(index)
+                val match = Regex("^shahrvand-arm64-v(\\d+)\\.apk$").matchEntire(asset.optString("name"))
+                if (match != null) {
+                    releaseCode = match.groupValues[1].toIntOrNull() ?: -1
+                    assetUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
+                    break
+                }
+            }
+            if (assetUrl == null || releaseCode <= BuildConfig.VERSION_CODE) return@withContext null
+            AppUpdateInfo(tag, releaseCode, assetUrl!!)
+        } finally {
+            connection.disconnect()
+        }
     }
 }
 
