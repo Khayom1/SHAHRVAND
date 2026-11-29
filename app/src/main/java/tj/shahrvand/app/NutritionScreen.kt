@@ -95,6 +95,7 @@ internal fun macroSummary(language: String, protein: Double, carbs: Double, fat:
 
 internal fun nutritionSourceLabel(language: String, source: NutritionDataSource): String = when (source) {
     NutritionDataSource.USDA_FOOD_DATA_CENTRAL -> "USDA FoodData Central"
+    NutritionDataSource.OPEN_FOOD_FACTS -> "Open Food Facts"
     NutritionDataSource.TAJIK_LAB_ANALYSIS ->
         nutritionTr(language, "Таҳлили лаборатории Тоҷикистон", "Лабораторный анализ Таджикистана", "Tajikistan laboratory analysis")
     NutritionDataSource.MANUFACTURER_LABEL ->
