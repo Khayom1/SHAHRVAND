@@ -194,7 +194,7 @@ internal fun NutritionDashboardCard(
                         color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
                     )
                 } else {
-                    meals.asReversed().take(3).forEachIndexed { index, meal ->
+                    meals.take(3).forEachIndexed { index, meal ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
