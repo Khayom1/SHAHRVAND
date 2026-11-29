@@ -116,9 +116,9 @@ internal fun NutritionDashboardCard(
                     )
                     NutritionSummaryMetric(
                         Modifier.weight(1f),
-                        String.format(Locale.US, "%.1f", protein),
-                        "г",
-                        nutritionDashboardTr(language, "Сафеда", "Белок", "Protein"),
+                        meals.size.toString(),
+                        "",
+                        nutritionDashboardTr(language, "Хӯрок", "Приёмы", "Meals"),
                         palette
                     )
                     NutritionSummaryMetric(
