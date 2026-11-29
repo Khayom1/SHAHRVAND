@@ -14,8 +14,71 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.security.MessageDigest
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.roundToInt
+
+data class GpsTrackingMetrics(
+    val distanceM: Int = 0,
+    val samples: Int = 0,
+    val averageAccuracyM: Double = 0.0,
+    val maxSpeedKmh: Double = 0.0,
+    val stepCount: Int = 0,
+    val routeHash: String = ""
+)
+
+/**
+ * Compatibility store used by the existing activity-session verification UI.
+ * Distance and progress come only from hardware steps, never GPS displacement.
+ */
+object GpsTrackingStore {
+    private val lock = Any()
+    private val _metrics = MutableStateFlow(GpsTrackingMetrics())
+    val metrics: StateFlow<GpsTrackingMetrics> = _metrics
+    private var firstCounter = -1f
+    private var previousCounter = -1f
+    private var distance = 0f
+    private var samples = 0
+    private val stepTrace = StringBuilder()
+
+    fun reset() = synchronized(lock) {
+        firstCounter = -1f
+        previousCounter = -1f
+        distance = 0f
+        samples = 0
+        stepTrace.clear()
+        _metrics.value = GpsTrackingMetrics()
+    }
+
+    fun addStepCount(raw: Float) = synchronized(lock) {
+        if (!raw.isFinite() || raw < 0f) return@synchronized
+        if (firstCounter < 0f || raw < previousCounter) {
+            firstCounter = raw
+            previousCounter = raw
+            return@synchronized
+        }
+        val delta = (raw - previousCounter).roundToInt()
+        previousCounter = raw
+        if (delta !in 1..50) return@synchronized
+        distance += delta * 0.72f
+        samples++
+        stepTrace.append(String.format(Locale.US, "%.0f|", raw))
+        if (stepTrace.length > 100_000) stepTrace.delete(0, stepTrace.length / 2)
+        val hash = MessageDigest.getInstance("SHA-256").digest(stepTrace.toString().toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        _metrics.value = GpsTrackingMetrics(
+            distanceM = distance.roundToInt(),
+            samples = samples,
+            averageAccuracyM = 0.0,
+            maxSpeedKmh = 0.0,
+            stepCount = (raw - firstCounter).roundToInt().coerceAtLeast(0),
+            routeHash = hash
+        )
+    }
+}
 
 /**
  * Device-only pedometer. Distance is derived exclusively from hardware steps;
@@ -47,7 +110,6 @@ object StepTrackingStore {
             return
         }
         if (previous < 0f || raw < previous) {
-            // First sensor sample or device reboot: establish a new raw baseline.
             p.edit().putFloat(KEY_LAST_RAW, raw).apply()
             return
         }
@@ -102,6 +164,7 @@ class ActivityLocationService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         val raw = event?.values?.firstOrNull() ?: return
         StepTrackingStore.acceptCounter(this, raw)
+        GpsTrackingStore.addStepCount(raw)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
