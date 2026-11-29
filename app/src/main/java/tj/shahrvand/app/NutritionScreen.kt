@@ -269,41 +269,77 @@ internal fun NutritionScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(nutritionTr(language, "ЭНЕРГИЯИ ИМРӮЗА", "ЭНЕРГИЯ ЗА СЕГОДНЯ", "TODAY'S ENERGY"), color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(String.format(Locale.US, "%.0f", totals.energyKcal), color = palette.ink, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                                Text("kcal", color = palette.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp))
+                    Text(
+                        nutritionTr(language, "ЭНЕРГИЯИ ИМРӮЗА", "ЭНЕРГИЯ ЗА СЕГОДНЯ", "TODAY'S ENERGY"),
+                        color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(15.dp)
+                    ) {
+                        val calorieProgress = maintenanceEnergyKcal?.takeIf { it > 0.0 }
+                            ?.let { (totals.energyKcal / it).toFloat().coerceIn(0f, 1f) } ?: 0f
+                        Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                progress = { calorieProgress },
+                                modifier = Modifier.size(108.dp),
+                                color = Color(0xFF39D982),
+                                trackColor = palette.surfaceVariant,
+                                strokeWidth = 9.dp
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.LocalDining, contentDescription = null, tint = palette.green, modifier = Modifier.size(19.dp))
+                                Text(String.format(Locale.US, "%.0f", totals.energyKcal), color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("ккал", color = palette.muted, fontSize = 9.sp)
                             }
-                            Text(nutritionTr(language, "Аз сабтҳои ғизоии имрӯз", "По записям за сегодня", "From today's logged meals"), color = palette.muted, fontSize = 10.sp)
                         }
-                        Box(
-                            Modifier.size(76.dp).clip(CircleShape).background(palette.goldSurface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.LocalDining, contentDescription = null, tint = palette.gold, modifier = Modifier.size(34.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                maintenanceEnergyKcal?.let {
+                                    String.format(Locale.US, "%.0f", it) + " " +
+                                        nutritionTr(language, "ккал тахминӣ", "ккал ориентир", "kcal estimate")
+                                } ?: nutritionTr(language, "Ҳадафи шахсӣ дастрас нест", "Личная цель недоступна", "Personal target unavailable"),
+                                color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
+                            )
+                            if (maintenanceEnergyKcal != null) {
+                                Surface(color = palette.successSurface, shape = RoundedCornerShape(10.dp)) {
+                                    Text(
+                                        String.format(Locale.US, "%.0f%%", calorieProgress * 100f),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        color = palette.green, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Text(
+                                nutritionTr(language, "Аз сабтҳои ғизоии имрӯз", "По записям за сегодня", "From today's logged meals"),
+                                color = palette.muted, fontSize = 10.sp
+                            )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MacroPill(language, nutritionTr(language, "Сафеда", "Белки", "Protein"), totals.proteinG, Color(0xFF4E8DE8), Modifier.weight(1f))
-                        MacroPill(language, nutritionTr(language, "Карбогидрат", "Углеводы", "Carbs"), totals.carbohydrateG, Color(0xFF37AE91), Modifier.weight(1f))
-                        MacroPill(language, nutritionTr(language, "Равған", "Жиры", "Fat"), totals.fatG, Color(0xFF9B77D8), Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                            .background(palette.surfaceVariant).padding(horizontal = 9.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        MacroPill(language, nutritionTr(language, "Сафеда", "Белки", "Protein"), totals.proteinG, Color(0xFF4EA7F5), Modifier.weight(1f))
+                        MacroPill(language, nutritionTr(language, "Равған", "Жиры", "Fat"), totals.fatG, Color(0xFFFFB84D), Modifier.weight(1f))
+                        MacroPill(language, nutritionTr(language, "Карбогидрат", "Углеводы", "Carbs"), totals.carbohydrateG, Color(0xFFB17CF4), Modifier.weight(1f))
                     }
                     Text(
                         if (maintenanceEnergyKcal != null) {
                             nutritionTr(
                                 language,
-                                "Тахмини нигоҳ доштани вазн: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " ккал/рӯз. Ин ҳисоб тахминӣ аст.",
-                                "Оценка для поддержания веса: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " ккал/день. Это приблизительный расчёт.",
-                                "Estimated maintenance: ~" + String.format(Locale.US, "%.0f", maintenanceEnergyKcal) + " kcal/day. This is an estimate."
+                                "Меъёри нигоҳдории вазн тахминӣ аст, на маҳдудияти ҳатмии ғизо.",
+                                "Ориентир для поддержания веса приблизительный, а не обязательное ограничение питания.",
+                                "The maintenance estimate is approximate, not a mandatory food limit."
                             )
                         } else {
                             nutritionTr(
                                 language,
-                                "Меъёри шахсӣ ҳоло ҳисоб намешавад. Маълумоти профил ё меъёрҳои махсуси синну сол заруранд.",
-                                "Персональная оценка пока недоступна. Нужны данные профиля или специальные возрастные нормы.",
-                                "A personalised estimate is unavailable; profile data or age-specific guidance is needed."
+                                "Барои ҳисоб профили саломатиро пур кун. Рақами тахминӣ сохта нишон дода намешавад.",
+                                "Заполни профиль здоровья для расчёта. Неподтверждённые значения не показываются.",
+                                "Complete the health profile to calculate an estimate. No invented target is shown."
                             )
                         },
                         color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
