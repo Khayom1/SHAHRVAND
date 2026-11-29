@@ -81,12 +81,12 @@ class MainActivity : ComponentActivity() {
                 getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
             }
             var themeMode by remember {
-                mutableStateOf(preferences.getString("theme_mode", "dark") ?: "dark")
+                mutableStateOf((preferences.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it })
             }
             DisposableEffect(preferences) {
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
                     if (key == "theme_mode") {
-                        themeMode = shared.getString("theme_mode", "dark") ?: "dark"
+                        themeMode = (shared.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it }
                     }
                 }
                 preferences.registerOnSharedPreferenceChangeListener(listener)
@@ -190,7 +190,7 @@ private fun ShahrvandApp() {
     var accountLogin by remember { mutableStateOf(prefs.getString("login", "") ?: "") }
     var fontScale by remember { mutableFloatStateOf(prefs.getFloat("font_scale", 1.0f).coerceIn(0.90f, 1.15f)) }
     var fontFamilyChoice by remember { mutableStateOf(prefs.getString("font_family", "system") ?: "system") }
-    var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "dark") ?: "dark") }
+    var themeMode by remember { mutableStateOf((prefs.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it }) }
     val currentThemeIsDark = LocalShahrvandPalette.current.isDark
     var financeEntries by remember { mutableStateOf(emptyList<MoneyEntry>()) }
     var tab by remember { mutableIntStateOf(0) }
