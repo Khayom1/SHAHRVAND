@@ -128,6 +128,7 @@ object NutritionRepository {
         } finally {
             connection.disconnect()
         }
+    }
 
     suspend fun loadTodayMeals(accessToken: String): List<MealLogRecord> =
         withContext(Dispatchers.IO) {
