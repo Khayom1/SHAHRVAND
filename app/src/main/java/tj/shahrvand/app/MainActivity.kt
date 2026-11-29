@@ -464,6 +464,7 @@ private fun ShahrvandApp() {
                     else -> HomeScreen(
                         language = language,
                         nickname = nickname,
+                        userId = prefs.getString("auth_user_id", "") ?: "",
                         ageBand = ageBand ?: "7_12",
                         age = accountAge,
                         summary = achievementSummary,
@@ -538,6 +539,7 @@ private fun ShahrvandApp() {
                 else -> HomeScreen(
                     language = language,
                     nickname = nickname,
+                    userId = prefs.getString("auth_user_id", "") ?: "",
                     ageBand = ageBand ?: "7_12",
                     age = accountAge,
                     summary = achievementSummary,
@@ -781,6 +783,7 @@ private fun BrandHeader(title: String, subtitle: String) {
 private fun HomeScreen(
     language: String,
     nickname: String,
+    userId: String,
     ageBand: String,
     age: Int,
     summary: AchievementSummary?,
@@ -806,6 +809,13 @@ private fun HomeScreen(
     val animatedTasks by animateIntAsState(tasks, tween(650), label = "home_task_count")
     val animatedProgress by animateFloatAsState(summary?.progress ?: 0f, tween(800), label = "home_title_progress")
     val citizenName = nickname.ifBlank { tr(language, "Шаҳрванд", "Гражданин", "Citizen") }
+    var latestWeightKg by remember(userId) { mutableStateOf<Double?>(null) }
+    LaunchedEffect(userId) {
+        if (userId.isNotBlank()) {
+            runCatching { HealthProfileRepository.load(userId, getAccessToken()) }
+                .onSuccess { latestWeightKg = it.latestMeasurement?.weightKg }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -850,6 +860,30 @@ private fun HomeScreen(
             onOpenSleep = onOpenSleep
         )
         HealthVitalsDashboardCard(language = language)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, palette.border)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("⚖️", fontSize = 23.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(tr(language, "ВАЗН", "ВЕС", "WEIGHT"),
+                        color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(latestWeightKg?.let { String.format(java.util.Locale.US, "%.1f кг", it) } ?: "—",
+                        color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onOpenHealth) {
+                    Text(tr(language, "Профил", "Профиль", "Profile"))
+                }
+            }
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMissions),
