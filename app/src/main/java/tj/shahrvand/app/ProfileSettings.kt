@@ -582,23 +582,39 @@ internal fun ShahrvandSettingsDialog(
                             color = ProfileMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 5.dp, bottom = 2.dp)
                         )
-                        SettingsCategoryCard("👤",
-                            profileTr(language, "Ҳисоб ва профил", "Аккаунт и профиль", "Account and profile"),
-                            profileTr(language, "Ном, логин, парол ва маълумоти ҳисоб", "Имя, логин, пароль и данные аккаунта", "Name, username, password and account details")
-                        ) { settingsSection = "account" }
+                        SettingsGroupCard {
+                            SettingsCategoryCard("👤",
+                                profileTr(language, "Ҳисоб ва профил", "Аккаунт и профиль", "Account and profile"),
+                                profileTr(language, "Ном, логин, парол ва маълумоти ҳисоб", "Имя, логин, пароль и данные аккаунта", "Name, username, password and account details")
+                            ) { settingsSection = "account" }
+                        }
                         Text(
                             profileTr(language, "ТАНЗИМОТИ УМУМӢ", "ОБЩИЕ НАСТРОЙКИ", "GENERAL"),
                             color = ProfileMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                         )
-                        SettingsCategoryCard("🎨",
-                            profileTr(language, "Намуд ва намоиш", "Вид и оформление", "Appearance"),
-                            profileTr(language, "Забон, мавзӯъ, андоза ва навъи ҳуруф", "Язык, тема, размер и тип шрифта", "Language, theme, font size and type")
-                        ) { settingsSection = "appearance" }
-                        SettingsCategoryCard("🛡️",
-                            profileTr(language, "Амният ва махфият", "Безопасность и конфиденциальность", "Security and privacy"),
-                            profileTr(language, "Идоракунии маълумот ва сессияи ҳисоб", "Управление данными и сессией аккаунта", "Data management and account session")
-                        ) { settingsSection = "security" }
+                        SettingsGroupCard {
+                            SettingsCategoryCard("🎨",
+                                profileTr(language, "Намуд ва намоиш", "Вид и оформление", "Appearance"),
+                                profileTr(language, "Забон, мавзӯъ, андоза ва навъи ҳуруф", "Язык, тема, размер и тип шрифта", "Language, theme, font size and type")
+                            ) { settingsSection = "appearance" }
+                            HorizontalDivider(color = ProfileBorder, thickness = 0.7.dp, modifier = Modifier.padding(start = 54.dp))
+                            SettingsCategoryCard("🛡️",
+                                profileTr(language, "Амният ва махфият", "Безопасность и конфиденциальность", "Security and privacy"),
+                                profileTr(language, "Идоракунии маълумот ва сессияи ҳисоб", "Управление данными и сессией аккаунта", "Data management and account session")
+                            ) { settingsSection = "security" }
+                            if (directUpdate != null || playUpdateInfo != null) {
+                                HorizontalDivider(color = ProfileBorder, thickness = 0.7.dp, modifier = Modifier.padding(start = 54.dp))
+                                SettingsCategoryCard("⬇️",
+                                    profileTr(language, "Навсозии барнома", "Обновление приложения", "App update"),
+                                    if (BuildConfig.FLAVOR == "play") {
+                                        profileTr(language, "Версияи нав аз Google Play дастрас аст", "Доступна новая версия из Google Play", "A new version is available on Google Play")
+                                    } else {
+                                        profileTr(language, "Версияи нав: ", "Новая версия: ", "New version: ") + directUpdate!!.versionName
+                                    }
+                                ) { settingsSection = "updates" }
+                            }
+                        }
                         if (updateChecking) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
@@ -968,23 +984,30 @@ internal fun ShahrvandSettingsDialog(
 }
 
 @Composable
-private fun SettingsCategoryCard(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
+private fun SettingsGroupCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(19.dp),
         colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.surfaceVariant),
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalShahrvandPalette.current.border)
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 22.sp)
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = ProfileInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = ProfileMuted, fontSize = 11.sp, lineHeight = 15.sp)
-            }
-            Text("›", color = ProfileMuted, fontSize = 25.sp)
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun SettingsCategoryCard(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 21.sp)
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = ProfileInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = ProfileMuted, fontSize = 11.sp, lineHeight = 15.sp)
         }
+        Text("›", color = ProfileMuted, fontSize = 24.sp)
     }
 }
 
