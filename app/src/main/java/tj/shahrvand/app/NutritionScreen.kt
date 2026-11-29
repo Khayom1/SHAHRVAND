@@ -95,6 +95,7 @@ internal fun macroSummary(language: String, protein: Double, carbs: Double, fat:
 
 internal fun nutritionSourceLabel(language: String, source: NutritionDataSource): String = when (source) {
     NutritionDataSource.USDA_FOOD_DATA_CENTRAL -> "USDA FoodData Central"
+    NutritionDataSource.OPEN_FOOD_FACTS -> "Open Food Facts"
     NutritionDataSource.TAJIK_LAB_ANALYSIS ->
         nutritionTr(language, "Таҳлили лаборатории Тоҷикистон", "Лабораторный анализ Таджикистана", "Tajikistan laboratory analysis")
     NutritionDataSource.MANUFACTURER_LABEL ->
@@ -108,6 +109,10 @@ internal fun nutritionSourceLabel(language: String, source: NutritionDataSource)
 }
 
 private fun mealSourceLabel(language: String, snapshot: String): String = when {
+    snapshot.contains("\"open_food_facts\"") ->
+        "Open Food Facts"
+    snapshot.contains("\"user_entered\"") ->
+        nutritionTr(language, "Компонентҳои дастӣ воридшуда", "Ингредиенты введены вручную", "Manually entered ingredients")
     snapshot.startsWith("{") ->
         nutritionTr(language, "Ҳисоби дорухат", "Расчёт рецепта", "Recipe calculation")
     snapshot.startsWith("usda_fdc:") -> "USDA FoodData Central"
@@ -213,6 +218,7 @@ internal fun NutritionScreen(
         RecipeCalculatorScreen(
             language = language,
             foods = foods,
+            onSearchFoods = { searchTerm -> NutritionRepository.searchFoods(searchTerm, getAccessToken()) },
             onBack = { showRecipeCalculator = false },
             onSaveMeal = { name, recipeIngredients, cookedWeight, portion ->
                 val added = NutritionRepository.addRecipeMeal(

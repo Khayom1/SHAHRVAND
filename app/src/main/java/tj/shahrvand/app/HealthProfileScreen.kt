@@ -121,6 +121,7 @@ internal fun HealthProfileScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
+        StepTrackerCard(language = language)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = healthTr(language, "Бозгашт", "Назад", "Back"), tint = palette.ink)
@@ -497,3 +498,97 @@ private fun HealthProfileDropdown(
 
 private fun formatHealthNumber(value: Double): String =
     String.format(Locale.US, "%.1f", value).trimEnd('0').trimEnd('.')
+
+
+@Composable
+private fun StepTrackerCard(language: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val palette = LocalShahrvandPalette.current
+    val prefs = remember { StepTrackingStore.prefs(context) }
+    var steps by remember { mutableStateOf(StepTrackingStore.steps(context)) }
+    var active by remember { mutableStateOf(StepTrackingStore.active(context)) }
+    var sensorMissing by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "steps") steps = StepTrackingStore.steps(context)
+            if (key == "active") active = StepTrackingStore.active(context)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted || android.os.Build.VERSION.SDK_INT < 29) {
+            val sensor = (context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+                .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+            if (sensor == null) {
+                sensorMissing = true
+            } else {
+                androidx.core.content.ContextCompat.startForegroundService(
+                    context, android.content.Intent(context, ActivityLocationService::class.java)
+                )
+            }
+        }
+    }
+
+    val distanceKm = StepTrackingStore.distanceMeters(context) / 1000.0
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.border),
+        shape = RoundedCornerShape(22.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                healthTr(language, "ҚАДАМҲОИ ИМРӮЗ", "ШАГИ ЗА СЕГОДНЯ", "TODAY'S STEPS"),
+                color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text("%,d".format(java.util.Locale.US, steps), color = palette.ink, fontSize = 32.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Text("%.2f км".format(java.util.Locale.US, distanceKm), color = palette.navyLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                healthTr(
+                    language,
+                    "Аз сенсори қадамшумори худи телефон. GPS ва интернет лозим нест; ҳаракати автобус ба масофаи роҳгардӣ илова намешавад.",
+                    "По встроенному датчику шагов телефона. GPS и интернет не нужны; поездка на автобусе не добавляет пешую дистанцию.",
+                    "Uses the phone's hardware step counter. No GPS or internet required; bus travel does not add walking distance."
+                ),
+                color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Button(
+                onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 29 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        permissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                    } else {
+                        val sensor = (context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+                            .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+                        if (sensor == null) sensorMissing = true
+                        else androidx.core.content.ContextCompat.startForegroundService(
+                            context, android.content.Intent(context, ActivityLocationService::class.java)
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !active
+            ) {
+                Text(
+                    if (active) healthTr(language, "Ҳисобкунӣ фаъол аст", "Подсчёт включён", "Tracking is active")
+                    else healthTr(language, "Фаъол кардани қадамшумор", "Включить шагомер", "Enable step tracking")
+                )
+            }
+            if (sensorMissing) {
+                Text(
+                    healthTr(language, "Дар ин телефон сенсори қадамшумор дастрас нест.", "На этом телефоне нет датчика шагов.", "This phone does not expose a step-counter sensor."),
+                    color = palette.danger, fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
