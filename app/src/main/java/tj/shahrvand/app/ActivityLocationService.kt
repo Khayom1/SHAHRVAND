@@ -49,7 +49,6 @@ object GpsTrackingStore {
     private var firstStepCount = -1f
     private var currentStepCount = -1f
     private var lastDistanceStepCount = -1f
-    private var distance = 0f
     private val routePoints = StringBuilder()
 
     fun reset() = synchronized(lock) {
@@ -60,6 +59,7 @@ object GpsTrackingStore {
         maxSpeed = 0.0
         firstStepCount = -1f
         currentStepCount = -1f
+        lastDistanceStepCount = -1f
         routePoints.clear()
         _metrics.value = GpsTrackingMetrics()
     }
