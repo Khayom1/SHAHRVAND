@@ -40,7 +40,7 @@ object NutritionRepository {
             }
             val rows = JSONArray(
                 request(
-                    "/rest/v1/shahrvand_food_catalog?select=id,name_tg,name_ru,name_en,category,preparation_state,energy_kcal_per_100g,protein_g_per_100g,carbohydrate_g_per_100g,fat_g_per_100g,fiber_g_per_100g,sodium_mg_per_100g,data_source,source_reference,verified_at,is_locally_verified&is_active=eq.true$filter&order=name_tg.asc&limit=60",
+                    "/rest/v1/shahrvand_food_catalog?select=id,name_tg,name_ru,name_en,category,preparation_state,energy_kcal_per_100g,protein_g_per_100g,carbohydrate_g_per_100g,fat_g_per_100g,fiber_g_per_100g,sodium_mg_per_100g,data_source,source_reference,verified_at,is_locally_verified&is_active=eq.true$filter&order=name_tg.asc&limit=100",
                     "GET",
                     accessToken
                 )
@@ -281,7 +281,10 @@ object NutritionRepository {
         val ingredientArray = JSONArray()
         ingredients.forEach { ingredient ->
             val food = ingredient.food
-            if (food.source == NutritionDataSource.USER_ENTERED || food.id.startsWith("manual:")) {
+            if (food.source == NutritionDataSource.USER_ENTERED ||
+                food.source == NutritionDataSource.OPEN_FOOD_FACTS ||
+                food.id.startsWith("manual:") || food.id.startsWith("off:")
+            ) {
                 ingredientArray.put(
                     JSONObject()
                         .put("custom_name", food.nameTg)
@@ -292,7 +295,7 @@ object NutritionRepository {
                         .put("fat_g_per_100g", food.nutrientsPer100g.fatG)
                         .put("fiber_g_per_100g", food.nutrientsPer100g.fiberG)
                         .put("sodium_mg_per_100g", food.nutrientsPer100g.sodiumMg)
-                        .put("data_source", "user_entered")
+                        .put("data_source", if (food.source == NutritionDataSource.OPEN_FOOD_FACTS || food.id.startsWith("off:")) "open_food_facts" else "user_entered")
                 )
             } else {
                 ingredientArray.put(
