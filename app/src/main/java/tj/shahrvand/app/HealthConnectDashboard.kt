@@ -60,9 +60,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val DASHBOARD_ZONE: ZoneId = ZoneId.of("Asia/Dushanbe")
-private const val STEP_GOAL = 6000L
+private const val STEP_GOAL = 10000L
 private const val ACTIVE_MINUTE_GOAL = 30L
-private const val ACTIVE_CALORIE_GOAL = 300.0
+private const val ACTIVE_CALORIE_GOAL = 500.0
 
 private fun dashboardTr(language: String, tg: String, ru: String, en: String): String =
     when (language) {
@@ -164,6 +164,8 @@ internal object HealthConnectDashboardRepository {
 @Composable
 internal fun HealthActivityDashboard(
     language: String,
+    waterTargetMl: Int,
+    getAccessToken: suspend () -> String,
     onOpenActivity: () -> Unit
 ) {
     val context = LocalContext.current
@@ -174,6 +176,7 @@ internal fun HealthActivityDashboard(
     var loading by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var week by remember { mutableStateOf<HealthActivityWeek?>(null) }
+    var waterMl by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -191,8 +194,19 @@ internal fun HealthActivityDashboard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(refresh) {
+        runCatching {
+            NutritionRepository.loadTodayWater(getAccessToken()).sumOf { it.volumeMl }
+        }.onSuccess { waterMl = it }
+    }
+
     LaunchedEffect(refresh, supported) {
-        if (!supported) return@LaunchedEffect
+        if (!supported) {
+            permissionGranted = false
+            week = null
+            loading = false
+            return@LaunchedEffect
+        }
         loading = true
         error = ""
         try {
@@ -205,11 +219,12 @@ internal fun HealthActivityDashboard(
         }
     }
 
-    val loadedWeek = week
-    val today = loadedWeek?.today
+    val today = week?.today
     val steps = today?.steps ?: 0L
-    val activeCalories = today?.activeCalories ?: 0.0
-    val activeMinutes = today?.exerciseMinutes ?: 0L
+    val calories = today?.activeCalories ?: 0.0
+    val stepProgress = (steps.toDouble() / STEP_GOAL.toDouble()).toFloat().coerceIn(0f, 1f)
+    val calorieProgress = (calories / ACTIVE_CALORIE_GOAL).toFloat().coerceIn(0f, 1f)
+    val waterProgress = if (waterTargetMl > 0) (waterMl.toFloat() / waterTargetMl).coerceIn(0f, 1f) else 0f
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -229,32 +244,96 @@ internal fun HealthActivityDashboard(
                         color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        dashboardTr(language, "Ҳаракати ҳаррӯза", "Ежедневная активность", "Daily activity"),
+                        dashboardTr(language, "Саломатӣ ва ҳаракат", "Здоровье и движение", "Health & activity"),
                         color = palette.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                 }
                 Surface(color = palette.surfaceVariant, shape = RoundedCornerShape(11.dp)) {
                     Text(
-                        dashboardTr(language, "7 рӯз", "7 дней", "7 days"),
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        dashboardTr(language, "Имрӯз", "Сегодня", "Today"),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         color = palette.navy, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { stepProgress },
+                        modifier = Modifier.size(142.dp),
+                        color = palette.green,
+                        trackColor = palette.surfaceVariant,
+                        strokeWidth = 8.dp
+                    )
+                    CircularProgressIndicator(
+                        progress = { calorieProgress },
+                        modifier = Modifier.size(112.dp),
+                        color = palette.navyLight,
+                        trackColor = palette.surfaceVariant,
+                        strokeWidth = 8.dp
+                    )
+                    CircularProgressIndicator(
+                        progress = { waterProgress },
+                        modifier = Modifier.size(82.dp),
+                        color = palette.gold,
+                        trackColor = palette.surfaceVariant,
+                        strokeWidth = 8.dp
+                    )
+                    Text("●", color = palette.muted, fontSize = 16.sp)
+                }
+
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    ActivitySummaryLine(
+                        icon = "👟",
+                        title = dashboardTr(language, "Қадам", "Шаги", "Steps"),
+                        value = String.format(Locale.US, "%,d", steps),
+                        target = "/ 10 000",
+                        progress = stepProgress,
+                        color = palette.green,
+                        palette = palette
+                    )
+                    ActivitySummaryLine(
+                        icon = "🔥",
+                        title = dashboardTr(language, "Калория", "Калории", "Calories"),
+                        value = String.format(Locale.US, "%.0f", calories),
+                        target = "/ 500 ккал",
+                        progress = calorieProgress,
+                        color = palette.navyLight,
+                        palette = palette
+                    )
+                    ActivitySummaryLine(
+                        icon = "💧",
+                        title = dashboardTr(language, "Об", "Вода", "Water"),
+                        value = String.format(Locale.US, "%,d мл", waterMl),
+                        target = if (waterTargetMl > 0) "/ " + waterTargetMl + " мл" else dashboardTr(language, "ҳадаф нест", "цель не задана", "no target"),
+                        progress = waterProgress,
+                        color = palette.gold,
+                        palette = palette
                     )
                 }
             }
 
             if (!supported) {
                 Text(
-                    dashboardTr(language, "Health Connect дар ин дастгоҳ дастрас нест.", "Health Connect недоступен на этом устройстве.", "Health Connect is unavailable on this device."),
-                    color = palette.muted, fontSize = 11.sp
+                    dashboardTr(language, "Health Connect дастрас нест. Сабти об фаъол мемонад; қадам ва калория нишон дода намешаванд.",
+                        "Health Connect недоступен. Учёт воды работает; шаги и калории не отображаются.",
+                        "Health Connect is unavailable. Water logging remains available; steps and active calories are not shown."),
+                    color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
                 )
             } else if (!permissionGranted) {
                 Text(
-                    dashboardTr(
-                        language,
-                        "Барои нишон додани қадамҳо, калорияҳои фаъол ва вақти машқ иҷозати Health Connect лозим аст. Маълумот танҳо хонда мешавад.",
-                        "Для отображения шагов, активных калорий и времени тренировок нужен доступ Health Connect. Данные доступны только для чтения.",
-                        "Allow Health Connect to read steps, active calories and exercise time. SHAHRVAND only reads this data."
-                    ),
+                    dashboardTr(language,
+                        "Барои қадамҳо ва калорияҳои фаъол иҷозати хондани Health Connect лозим аст. Маълумот танҳо хонда мешавад.",
+                        "Для шагов и активных калорий нужно разрешить чтение Health Connect. Данные доступны только для чтения.",
+                        "Allow read access to Health Connect for steps and active calories. SHAHRVAND only reads this data."),
                     color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
                 )
                 Button(
@@ -265,89 +344,53 @@ internal fun HealthActivityDashboard(
                     Text(dashboardTr(language, "Пайваст кардани Health Connect", "Подключить Health Connect", "Connect Health Connect"))
                 }
             } else if (loading) {
-                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                Box(Modifier.fillMaxWidth().padding(4.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
-            } else if (loadedWeek != null) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ActivityGoalRing(
-                        modifier = Modifier.weight(1f),
-                        value = steps.toDouble(),
-                        target = STEP_GOAL.toDouble(),
-                        displayValue = String.format(Locale.US, "%,d", steps),
-                        label = dashboardTr(language, "Қадам", "Шаги", "Steps"),
-                        color = palette.green
-                    )
-                    ActivityGoalRing(
-                        modifier = Modifier.weight(1f),
-                        value = activeMinutes.toDouble(),
-                        target = ACTIVE_MINUTE_GOAL.toDouble(),
-                        displayValue = activeMinutes.toString(),
-                        label = dashboardTr(language, "Дақиқа", "Минуты", "Minutes"),
-                        color = palette.navyLight
-                    )
-                    ActivityGoalRing(
-                        modifier = Modifier.weight(1f),
-                        value = activeCalories,
-                        target = ACTIVE_CALORIE_GOAL,
-                        displayValue = String.format(Locale.US, "%.0f", activeCalories),
-                        label = dashboardTr(language, "ккал", "ккал", "kcal"),
-                        color = palette.gold
-                    )
-                }
+            } else if (error.isNotBlank()) {
+                Text(error, color = palette.muted, fontSize = 10.sp)
+            }
 
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    dashboardTr(language, "ФАЪОЛИЯТИ 7 РӮЗИ ОХИР", "АКТИВНОСТЬ ЗА 7 ДНЕЙ", "LAST 7 DAYS"),
-                    color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
-                )
-                WeeklyStepsChart(language, loadedWeek.days, palette)
-                Text(
-                    dashboardTr(language, "ПЕШРАФТИ МАШҚҲО", "ПРОГРЕСС ТРЕНИРОВОК", "WORKOUT PROGRESS"),
-                    color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
-                )
-                loadedWeek.days.takeLast(3).asReversed().forEach { day ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            day.date.dayOfWeek.getDisplayName(
-                                TextStyle.SHORT,
-                                when (language) { "ru" -> Locale("ru"); "en" -> Locale.ENGLISH; else -> Locale("tg", "TJ") }
-                            ),
-                            modifier = Modifier.size(width = 34.dp, height = 16.dp),
-                            color = palette.muted, fontSize = 9.sp
-                        )
-                        LinearProgressIndicator(
-                            progress = { (day.exerciseMinutes.toFloat() / ACTIVE_MINUTE_GOAL.toFloat()).coerceIn(0f, 1f) },
-                            modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
-                            color = palette.navyLight,
-                            trackColor = palette.surfaceVariant
-                        )
-                        Text(
-                            "${day.exerciseMinutes} мин",
-                            color = palette.ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        dashboardTr(language, "Таърихи машқҳо ва масофа", "Тренировки и дистанция", "Workouts and distance"),
-                        modifier = Modifier.weight(1f),
-                        color = palette.ink, fontSize = 10.sp
-                    )
-                    androidx.compose.material3.TextButton(onClick = onOpenActivity) {
-                        Text(dashboardTr(language, "Кушодан", "Открыть", "Open"), fontSize = 10.sp)
-                    }
-                }
-            } else {
-                Text(
-                    error.ifBlank { dashboardTr(language, "Маълумот ҳоло дастрас нест.", "Данные пока недоступны.", "Data is not available yet.") },
+                    dashboardTr(language, "Таърихи фаъолият ва машқҳо", "История активности и тренировок", "Activity and workout history"),
+                    modifier = Modifier.weight(1f),
                     color = palette.muted, fontSize = 10.sp
                 )
+                androidx.compose.material3.TextButton(onClick = onOpenActivity) {
+                    Text(dashboardTr(language, "Кушодан", "Открыть", "Open"), fontSize = 10.sp)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ActivitySummaryLine(
+    icon: String,
+    title: String,
+    value: String,
+    target: String,
+    progress: Float,
+    color: Color,
+    palette: ShahrvandPalette
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 15.sp)
+            Spacer(Modifier.size(6.dp))
+            Text(title, color = palette.muted, fontSize = 9.sp)
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(target, color = palette.muted, fontSize = 8.sp, maxLines = 1)
+        }
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+            color = color,
+            trackColor = palette.surfaceVariant
+        )
     }
 }
 

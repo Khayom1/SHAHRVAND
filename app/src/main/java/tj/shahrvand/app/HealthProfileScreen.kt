@@ -84,12 +84,6 @@ internal fun HealthProfileScreen(
     var sexAtBirth by remember(userId) { mutableStateOf("not_specified") }
     var activityLevel by remember(userId) { mutableStateOf("light") }
     var healthGoal by remember(userId) { mutableStateOf("build_habit") }
-    var waistText by remember(userId) { mutableStateOf("") }
-    var restingHeartRateText by remember(userId) { mutableStateOf("") }
-    var systolicText by remember(userId) { mutableStateOf("") }
-    var diastolicText by remember(userId) { mutableStateOf("") }
-    var allergiesText by remember(userId) { mutableStateOf("") }
-    var conditionsText by remember(userId) { mutableStateOf("") }
     var previousWeightKg by remember(userId) { mutableStateOf<Double?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -103,12 +97,6 @@ internal fun HealthProfileScreen(
                 sexAtBirth = profile.sexAtBirth
                 activityLevel = profile.activityLevel
                 healthGoal = profile.healthGoal
-                waistText = profile.waistCm?.let(::formatHealthNumber).orEmpty()
-                restingHeartRateText = profile.restingHeartRateBpm?.toString().orEmpty()
-                systolicText = profile.bloodPressureSystolicMmhg?.toString().orEmpty()
-                diastolicText = profile.bloodPressureDiastolicMmhg?.toString().orEmpty()
-                allergiesText = profile.allergies
-                conditionsText = profile.healthConditions
             }
             snapshot.latestMeasurement?.let { measurement ->
                 weightText = formatHealthNumber(measurement.weightKg)
@@ -133,6 +121,7 @@ internal fun HealthProfileScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
+        StepTrackerCard(language = language)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = healthTr(language, "Бозгашт", "Назад", "Back"), tint = palette.ink)
@@ -235,80 +224,6 @@ internal fun HealthProfileScreen(
                     ),
                     onSelected = { healthGoal = it }
                 )
-                Text(
-                    healthTr(language, "НИШОНДИҲАНДАҲОИ ИЛОВАГӢ", "ДОПОЛНИТЕЛЬНЫЕ ПОКАЗАТЕЛИ", "ADDITIONAL VITALS"),
-                    color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    OutlinedTextField(
-                        value = waistText,
-                        onValueChange = { waistText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(6) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(healthTr(language, "Даври миён", "Талия", "Waist")) },
-                        suffix = { Text("см") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                    OutlinedTextField(
-                        value = restingHeartRateText,
-                        onValueChange = { restingHeartRateText = it.filter { ch -> ch.isDigit() }.take(3) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(healthTr(language, "Набзи оромӣ", "Пульс в покое", "Resting HR")) },
-                        suffix = { Text("bpm") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
-                Text(
-                    healthTr(language, "Фишори хун (танҳо аз ченкунаки воқеӣ ворид кун)", "Артериальное давление (вводи только по реальному измерению)", "Blood pressure (enter only a measured reading)"),
-                    color = palette.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    OutlinedTextField(
-                        value = systolicText,
-                        onValueChange = { systolicText = it.filter(Char::isDigit).take(3) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(healthTr(language, "Систолӣ", "Систолическое", "Systolic")) },
-                        suffix = { Text("mmHg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                    OutlinedTextField(
-                        value = diastolicText,
-                        onValueChange = { diastolicText = it.filter(Char::isDigit).take(3) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(healthTr(language, "Диастолӣ", "Диастолическое", "Diastolic")) },
-                        suffix = { Text("mmHg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
-                OutlinedTextField(
-                    value = allergiesText,
-                    onValueChange = { allergiesText = it.take(1000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(healthTr(language, "Аллергияҳо (ихтиёрӣ)", "Аллергии (необязательно)", "Allergies (optional)")) },
-                    minLines = 2,
-                    maxLines = 3
-                )
-                OutlinedTextField(
-                    value = conditionsText,
-                    onValueChange = { conditionsText = it.take(1000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(healthTr(language, "Ҳолатҳои саломатӣ (ихтиёрӣ)", "Состояния здоровья (необязательно)", "Health conditions (optional)")) },
-                    minLines = 2,
-                    maxLines = 3
-                )
-                Text(
-                    healthTr(
-                        language,
-                        "Набз ва фишорро дастгоҳ чен намекунад: онҳоро танҳо баъди ченкунии воқеӣ ворид кун. Ин маълумот хусусӣ аст.",
-                        "Пульс и давление приложение не измеряет: вводи их только после реального измерения. Эти данные конфиденциальны.",
-                        "The app does not measure heart rate or blood pressure. Enter them only after a real measurement. This information is private."
-                    ),
-                    color = palette.muted, fontSize = 9.sp, lineHeight = 13.sp
-                )
-
                 Text(
                     healthTr(language, "Синну сол аз профили аккаунти SHAHRVAND гирифта мешавад: ", "Возраст берётся из профиля SHAHRVAND: ", "Age is taken from your SHAHRVAND account: ") + age,
                     color = palette.muted, fontSize = 10.sp
@@ -418,26 +333,6 @@ internal fun HealthProfileScreen(
                     error = healthTr(language, "Вазн бояд аз 5 то 500 кг бошад.", "Вес должен быть от 5 до 500 кг.", "Weight must be between 5 and 500 kg.")
                     return@Button
                 }
-                val parsedWaist = waistText.replace(',', '.').toDoubleOrNull()
-                val parsedRestingHr = restingHeartRateText.toIntOrNull()
-                val parsedSystolic = systolicText.toIntOrNull()
-                val parsedDiastolic = diastolicText.toIntOrNull()
-                if (waistText.isNotBlank() && (parsedWaist == null || parsedWaist !in 30.0..250.0)) {
-                    error = healthTr(language, "Даври миён бояд аз 30 то 250 см бошад.", "Обхват талии должен быть от 30 до 250 см.", "Waist must be between 30 and 250 cm.")
-                    return@Button
-                }
-                if (restingHeartRateText.isNotBlank() && (parsedRestingHr == null || parsedRestingHr !in 25..240)) {
-                    error = healthTr(language, "Набзи оромӣ бояд аз 25 то 240 бошад.", "Пульс в покое должен быть от 25 до 240.", "Resting heart rate must be between 25 and 240 bpm.")
-                    return@Button
-                }
-                val bpIsBlank = systolicText.isBlank() && diastolicText.isBlank()
-                val bpIsValid = parsedSystolic != null && parsedDiastolic != null &&
-                    parsedSystolic in 60..260 && parsedDiastolic in 30..180 &&
-                    parsedSystolic > parsedDiastolic
-                if (!bpIsBlank && !bpIsValid) {
-                    error = healthTr(language, "Ҳар ду рақами фишорро ворид кун; систолӣ бояд аз диастолӣ баланд бошад.", "Введи оба значения давления; систолическое должно быть выше диастолического.", "Enter both blood pressure values; systolic must be higher than diastolic.")
-                    return@Button
-                }
                 scope.launch {
                     saving = true
                     error = ""
@@ -451,13 +346,7 @@ internal fun HealthProfileScreen(
                             sexAtBirth = sexAtBirth,
                             activityLevel = activityLevel,
                             healthGoal = healthGoal,
-                            previousWeightKg = previousWeightKg,
-                            waistCm = parsedWaist,
-                            restingHeartRateBpm = parsedRestingHr,
-                            bloodPressureSystolicMmhg = parsedSystolic,
-                            bloodPressureDiastolicMmhg = parsedDiastolic,
-                            allergies = allergiesText,
-                            healthConditions = conditionsText
+                            previousWeightKg = previousWeightKg
                         )
                         previousWeightKg = parsedWeight
                         status = if (weightWasAdded) {
@@ -534,12 +423,6 @@ internal fun HealthProfileScreen(
                                     sexAtBirth = "not_specified"
                                     activityLevel = "light"
                                     healthGoal = "build_habit"
-                                    waistText = ""
-                                    restingHeartRateText = ""
-                                    systolicText = ""
-                                    diastolicText = ""
-                                    allergiesText = ""
-                                    conditionsText = ""
                                     status = healthTr(
                                         language,
                                         "Маълумоти саломатӣ нест карда шуд.",
@@ -615,3 +498,97 @@ private fun HealthProfileDropdown(
 
 private fun formatHealthNumber(value: Double): String =
     String.format(Locale.US, "%.1f", value).trimEnd('0').trimEnd('.')
+
+
+@Composable
+private fun StepTrackerCard(language: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val palette = LocalShahrvandPalette.current
+    val prefs = remember { StepTrackingStore.prefs(context) }
+    var steps by remember { mutableStateOf(StepTrackingStore.steps(context)) }
+    var active by remember { mutableStateOf(StepTrackingStore.active(context)) }
+    var sensorMissing by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "steps") steps = StepTrackingStore.steps(context)
+            if (key == "active") active = StepTrackingStore.active(context)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted || android.os.Build.VERSION.SDK_INT < 29) {
+            val sensor = (context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+                .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+            if (sensor == null) {
+                sensorMissing = true
+            } else {
+                androidx.core.content.ContextCompat.startForegroundService(
+                    context, android.content.Intent(context, ActivityLocationService::class.java)
+                )
+            }
+        }
+    }
+
+    val distanceKm = StepTrackingStore.distanceMeters(context) / 1000.0
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        border = BorderStroke(1.dp, palette.border),
+        shape = RoundedCornerShape(22.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                healthTr(language, "ҚАДАМҲОИ ИМРӮЗ", "ШАГИ ЗА СЕГОДНЯ", "TODAY'S STEPS"),
+                color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text("%,d".format(java.util.Locale.US, steps), color = palette.ink, fontSize = 32.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Text("%.2f км".format(java.util.Locale.US, distanceKm), color = palette.navyLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                healthTr(
+                    language,
+                    "Аз сенсори қадамшумори худи телефон. GPS ва интернет лозим нест; ҳаракати автобус ба масофаи роҳгардӣ илова намешавад.",
+                    "По встроенному датчику шагов телефона. GPS и интернет не нужны; поездка на автобусе не добавляет пешую дистанцию.",
+                    "Uses the phone's hardware step counter. No GPS or internet required; bus travel does not add walking distance."
+                ),
+                color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Button(
+                onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 29 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        permissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                    } else {
+                        val sensor = (context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+                            .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+                        if (sensor == null) sensorMissing = true
+                        else androidx.core.content.ContextCompat.startForegroundService(
+                            context, android.content.Intent(context, ActivityLocationService::class.java)
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !active
+            ) {
+                Text(
+                    if (active) healthTr(language, "Ҳисобкунӣ фаъол аст", "Подсчёт включён", "Tracking is active")
+                    else healthTr(language, "Фаъол кардани қадамшумор", "Включить шагомер", "Enable step tracking")
+                )
+            }
+            if (sensorMissing) {
+                Text(
+                    healthTr(language, "Дар ин телефон сенсори қадамшумор дастрас нест.", "На этом телефоне нет датчика шагов.", "This phone does not expose a step-counter sensor."),
+                    color = palette.danger, fontSize = 11.sp
+                )
+            }
+        }
+    }
+}

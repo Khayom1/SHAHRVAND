@@ -810,10 +810,17 @@ private fun HomeScreen(
     val animatedProgress by animateFloatAsState(summary?.progress ?: 0f, tween(800), label = "home_title_progress")
     val citizenName = nickname.ifBlank { tr(language, "Шаҳрванд", "Гражданин", "Citizen") }
     var latestWeightKg by remember(userId) { mutableStateOf<Double?>(null) }
-    LaunchedEffect(userId) {
+    var hydrationTargetMl by remember(userId, age) { mutableIntStateOf(0) }
+    LaunchedEffect(userId, age) {
         if (userId.isNotBlank()) {
             runCatching { HealthProfileRepository.load(userId, getAccessToken()) }
-                .onSuccess { latestWeightKg = it.latestMeasurement?.weightKg }
+                .onSuccess { snapshot ->
+                    latestWeightKg = snapshot.latestMeasurement?.weightKg
+                    val sexAtBirth = snapshot.profile?.sexAtBirth ?: "not_specified"
+                    hydrationTargetMl = HealthAssessment
+                        .estimateDailyHydrationReference(age, sexAtBirth)
+                        ?.beverageWaterMl ?: 0
+                }
         }
     }
 
@@ -847,6 +854,8 @@ private fun HomeScreen(
 
         HealthActivityDashboard(
             language = language,
+            waterTargetMl = hydrationTargetMl,
+            getAccessToken = getAccessToken,
             onOpenActivity = onOpenActivity
         )
         NutritionDashboardCard(

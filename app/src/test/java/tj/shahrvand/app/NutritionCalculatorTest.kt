@@ -89,6 +89,38 @@ class NutritionCalculatorTest {
     }
 
     @Test
+    fun userEnteredIngredientCanBeCalculatedLikeCatalogFood() {
+        val manualOil = FoodCatalogItem(
+            id = "manual:oil",
+            nameTg = "Равғани растанӣ",
+            nameRu = "Растительное масло",
+            nameEn = "Vegetable oil",
+            category = "other",
+            preparationState = FoodPreparationState.AS_SOLD,
+            nutrientsPer100g = FoodNutrients(
+                energyKcal = 884.0,
+                proteinG = 0.0,
+                carbohydrateG = 0.0,
+                fatG = 100.0,
+                fiberG = 0.0,
+                sodiumMg = 0.0
+            ),
+            source = NutritionDataSource.USER_ENTERED,
+            sourceReference = "user_entered_manual",
+            verifiedAt = null,
+            isLocallyVerified = false
+        )
+
+        val result = NutritionCalculator.forRecipe(
+            ingredients = listOf(RecipeIngredient(manualOil, 20.0)),
+            finalCookedWeightGrams = 100.0
+        )
+
+        assertEquals(176.8, result?.ingredientTotals?.energyKcal ?: 0.0, 0.0001)
+        assertEquals(20.0, result?.ingredientTotals?.fatG ?: 0.0, 0.0001)
+    }
+
+    @Test
     fun rejectsUnknownPreparationAndMissingSource() {
         val unknown = food("unknown", FoodPreparationState.UNKNOWN, 100.0)
         val noSource = food("no-source", FoodPreparationState.RAW, 100.0).copy(sourceReference = "")
