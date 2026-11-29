@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.UUID
 
 private data class RecipeLineItem(
     val key: Int,
@@ -79,6 +80,15 @@ internal fun RecipeCalculatorScreen(
     var finalWeightText by remember { mutableStateOf("") }
     var portionText by remember { mutableStateOf("250") }
     var selectedFood by remember { mutableStateOf<FoodCatalogItem?>(null) }
+    var showManualIngredientDialog by remember { mutableStateOf(false) }
+    var manualName by remember { mutableStateOf("") }
+    var manualAmount by remember { mutableStateOf("100") }
+    var manualEnergy by remember { mutableStateOf("") }
+    var manualProtein by remember { mutableStateOf("") }
+    var manualCarbs by remember { mutableStateOf("") }
+    var manualFat by remember { mutableStateOf("") }
+    var manualFiber by remember { mutableStateOf("0") }
+    var manualSodium by remember { mutableStateOf("0") }
     var ingredientAmountText by remember { mutableStateOf("100") }
     var nextKey by remember { mutableStateOf(0) }
     var saving by remember { mutableStateOf(false) }
@@ -165,6 +175,16 @@ internal fun RecipeCalculatorScreen(
                         nutritionTr(language, "Аз рӯйхати маҳсулоти дорои манбаи ғизоӣ интихоб кун.", "Выбирай продукты с указанным источником данных.", "Choose foods with a documented nutrition source."),
                         color = palette.muted, fontSize = 10.sp
                     )
+                    OutlinedButton(
+                        onClick = { showManualIngredientDialog = true },
+                        enabled = !saving && lines.size < 30,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.size(6.dp))
+                        Text(nutritionTr(language, "Маҳсулот нест? Худашро ворид кун", "Нет продукта? Добавь вручную", "Can't find it? Enter it manually"))
+                    }
                 }
             }
         }
@@ -356,6 +376,86 @@ internal fun RecipeCalculatorScreen(
                 }
             }
         }
+    }
+
+    if (showManualIngredientDialog) {
+        val amount = manualAmount.replace(',', '.').toDoubleOrNull()
+        val energy = manualEnergy.replace(',', '.').toDoubleOrNull()
+        val protein = manualProtein.replace(',', '.').toDoubleOrNull()
+        val carbs = manualCarbs.replace(',', '.').toDoubleOrNull()
+        val fat = manualFat.replace(',', '.').toDoubleOrNull()
+        val fiber = manualFiber.replace(',', '.').toDoubleOrNull() ?: 0.0
+        val sodium = manualSodium.replace(',', '.').toDoubleOrNull() ?: 0.0
+        val valid = manualName.trim().isNotEmpty() && manualName.trim().length <= 120 &&
+            amount != null && amount in 0.01..100000.0 &&
+            energy != null && energy in 0.0..10000.0 &&
+            protein != null && protein in 0.0..1000.0 &&
+            carbs != null && carbs in 0.0..1000.0 &&
+            fat != null && fat in 0.0..1000.0 &&
+            fiber in 0.0..1000.0 && sodium in 0.0..100000.0 &&
+            lines.size < 30
+        AlertDialog(
+            onDismissRequest = { if (!saving) showManualIngredientDialog = false },
+            title = { Text(nutritionTr(language, "Компоненти нав", "Новый ингредиент", "Custom ingredient")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        nutritionTr(language, "Ном ва миқдорро ворид кун. Арзишҳои ғизоӣ барои 100 грамм аз тамғаи маҳсулот ё манбаи боэътимод гирифта шаванд.", "Укажи название и количество. Пищевая ценность на 100 г — с упаковки или надёжного источника.", "Enter the name and amount. Nutrition values per 100 g should come from the package label or a reliable source."),
+                        color = palette.muted, fontSize = 10.sp
+                    )
+                    OutlinedTextField(manualName, { manualName = it.take(120) }, label = { Text(nutritionTr(language, "Номи маҳсулот", "Название продукта", "Ingredient name")) }, singleLine = true)
+                    OutlinedTextField(manualAmount, { manualAmount = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, label = { Text(nutritionTr(language, "Миқдор дар дорухат", "Количество в рецепте", "Amount in recipe")) }, suffix = { Text("г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(manualEnergy, { manualEnergy = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, label = { Text("Ккал / 100 г") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(manualProtein, { manualProtein = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, modifier = Modifier.weight(1f), label = { Text(nutritionTr(language, "Сафеда г", "Белки г", "Protein g")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(manualCarbs, { manualCarbs = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, modifier = Modifier.weight(1f), label = { Text(nutritionTr(language, "Карб. г", "Углев. г", "Carbs g")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(manualFat, { manualFat = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, modifier = Modifier.weight(1f), label = { Text(nutritionTr(language, "Равған г", "Жиры г", "Fat g")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                        OutlinedTextField(manualFiber, { manualFiber = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8) }, modifier = Modifier.weight(1f), label = { Text(nutritionTr(language, "Нах г", "Клетчатка г", "Fiber g")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    }
+                    OutlinedTextField(manualSodium, { manualSodium = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(9) }, label = { Text(nutritionTr(language, "Натрий мг (ихтиёрӣ)", "Натрий мг (необязательно)", "Sodium mg (optional)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    Text(nutritionTr(language, "Ин маълумот ҳамчун воридкардаи корбар қайд мешавад ва лабораторӣ тасдиқшуда нест.", "Эти данные будут отмечены как введённые пользователем, а не лабораторно подтверждённые.", "These values are marked as user-entered, not laboratory verified."), color = palette.muted, fontSize = 9.sp)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = valid && !saving,
+                    onClick = {
+                        val name = manualName.trim()
+                        val food = FoodCatalogItem(
+                            id = "manual:${UUID.randomUUID()}",
+                            nameTg = name,
+                            nameRu = name,
+                            nameEn = name,
+                            category = "other",
+                            preparationState = FoodPreparationState.AS_SOLD,
+                            nutrientsPer100g = FoodNutrients(energy!!, protein!!, carbs!!, fat!!, fiber, sodium),
+                            source = NutritionDataSource.USER_ENTERED,
+                            sourceReference = "user_entered_manual",
+                            verifiedAt = null,
+                            isLocallyVerified = false
+                        )
+                        lines = lines + RecipeLineItem(nextKey, food, amount!!)
+                        nextKey += 1
+                        showManualIngredientDialog = false
+                        manualName = ""
+                        manualAmount = "100"
+                        manualEnergy = ""
+                        manualProtein = ""
+                        manualCarbs = ""
+                        manualFat = ""
+                        manualFiber = "0"
+                        manualSodium = "0"
+                    }
+                ) { Text(nutritionTr(language, "Илова ба компонентҳо", "Добавить ингредиент", "Add ingredient")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualIngredientDialog = false }, enabled = !saving) {
+                    Text(nutritionTr(language, "Бекор", "Отмена", "Cancel"))
+                }
+            }
+        )
     }
 
     val foodForDialog = selectedFood
