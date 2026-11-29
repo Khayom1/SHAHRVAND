@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +85,10 @@ internal fun NutritionDashboardCard(
     val protein = meals.sumOf { it.nutrients.proteinG }
     val carbs = meals.sumOf { it.nutrients.carbohydrateG }
     val fat = meals.sumOf { it.nutrients.fatG }
+    val macroEnergy = protein * 4.0 + carbs * 4.0 + fat * 9.0
+    val proteinShare = if (macroEnergy > 0.0) (protein * 4.0 / macroEnergy).toFloat() else 0f
+    val fatShare = if (macroEnergy > 0.0) (fat * 9.0 / macroEnergy).toFloat() else 0f
+    val carbShare = if (macroEnergy > 0.0) (carbs * 4.0 / macroEnergy).toFloat() else 0f
     val progress = dailyEnergyTarget?.takeIf { it > 0.0 }
         ?.let { (calories / it).toFloat().coerceIn(0f, 1f) } ?: 0f
 
@@ -177,9 +182,9 @@ internal fun NutritionDashboardCard(
                         .background(palette.surfaceVariant).padding(horizontal = 10.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    MacroValue(language, nutritionDashboardTr(language, "Сафеда", "Белки", "Protein"), protein, Color(0xFF4EA7F5), Modifier.weight(1f))
-                    MacroValue(language, nutritionDashboardTr(language, "Равған", "Жиры", "Fat"), fat, Color(0xFFFFB84D), Modifier.weight(1f))
-                    MacroValue(language, nutritionDashboardTr(language, "Карбогидрат", "Углеводы", "Carbs"), carbs, Color(0xFFB17CF4), Modifier.weight(1f))
+                    MacroValue(nutritionDashboardTr(language, "Сафеда", "Белки", "Protein"), protein, proteinShare, Color(0xFF4EA7F5), Modifier.weight(1f))
+                    MacroValue(nutritionDashboardTr(language, "Равған", "Жиры", "Fat"), fat, fatShare, Color(0xFFFFB84D), Modifier.weight(1f))
+                    MacroValue(nutritionDashboardTr(language, "Карбогидрат", "Углеводы", "Carbs"), carbs, carbShare, Color(0xFFB17CF4), Modifier.weight(1f))
                 }
 
                 Text(
@@ -239,17 +244,24 @@ internal fun NutritionDashboardCard(
 
 @Composable
 private fun MacroValue(
-    language: String,
     label: String,
     value: Double,
+    share: Float,
     color: Color,
     modifier: Modifier
 ) {
+    val palette = LocalShahrvandPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-            Text(label, color = LocalShahrvandPalette.current.muted, fontSize = 9.sp, maxLines = 1)
+            Text(label, color = palette.muted, fontSize = 9.sp, maxLines = 1)
         }
-        Text(String.format(Locale.US, "%.0f г", value), color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(String.format(Locale.US, "%.0f г", value), color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        LinearProgressIndicator(
+            progress = { share.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+            color = color,
+            trackColor = palette.border
+        )
     }
 }
