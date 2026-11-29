@@ -927,6 +927,7 @@ private fun AppUpdateSettings(language: String) {
     var message by remember { mutableStateOf("") }
     var downloadId by remember { mutableStateOf<Long?>(null) }
     var downloadReady by remember { mutableStateOf(false) }
+    var refreshCounter by remember { mutableIntStateOf(0) }
     val dm = remember(context) { context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
 
     suspend fun checkForUpdate() {
@@ -948,7 +949,7 @@ private fun AppUpdateSettings(language: String) {
         checking = false
     }
 
-    LaunchedEffect(Unit) { checkForUpdate() }
+    LaunchedEffect(refreshCounter) { checkForUpdate() }
     LaunchedEffect(downloadId) {
         val id = downloadId ?: return@LaunchedEffect
         while (true) {
@@ -1028,7 +1029,7 @@ private fun AppUpdateSettings(language: String) {
             Text(profileTr(language, "Насб кардани версияи нав", "Установить новую версию", "Install new version"))
         }
     }
-    OutlinedButton(onClick = { checking = true; update = null; message = ""; /* refreshed by composition below */ },
+    OutlinedButton(onClick = { refreshCounter += 1 },
         modifier = Modifier.fillMaxWidth(), enabled = !checking) {
         Text(profileTr(language, "Санҷиши дубора", "Проверить снова", "Check again"))
     }
