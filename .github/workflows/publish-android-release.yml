@@ -1,0 +1,76 @@
+name: Publish signed SHAHRVAND direct release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shahrvand-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: "8.13"
+
+      - name: Configure required stable signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHAHRVAND_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SHAHRVAND_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SHAHRVAND_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SHAHRVAND_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Configure all four SHAHRVAND signing secrets before publishing a release."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/shahrvand-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          echo "SHAHRVAND_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "SHAHRVAND_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SHAHRVAND_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SHAHRVAND_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed ARM64 APK
+        run: gradle :app:assembleDirectRelease
+
+      - name: Prepare versioned update package
+        run: |
+          META="app/build/outputs/apk/direct/release/output-metadata.json"
+          APK="$(find app/build/outputs/apk/direct/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          test -s "$META"
+          test -n "$APK"
+          VERSION_CODE="$(jq -r '.elements[0].versionCode' "$META")"
+          test "$VERSION_CODE" -gt 0
+          cp "$APK" "shahrvand-arm64-v${VERSION_CODE}.apk"
+          sha256sum "shahrvand-arm64-v${VERSION_CODE}.apk" > "shahrvand-arm64-v${VERSION_CODE}.apk.sha256"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
+      - name: Publish official release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SHAHRVAND ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: false
+          files: |
+            shahrvand-arm64-v${{ env.VERSION_CODE }}.apk
+            shahrvand-arm64-v${{ env.VERSION_CODE }}.apk.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
