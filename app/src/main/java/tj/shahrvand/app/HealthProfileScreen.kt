@@ -84,6 +84,12 @@ internal fun HealthProfileScreen(
     var sexAtBirth by remember(userId) { mutableStateOf("not_specified") }
     var activityLevel by remember(userId) { mutableStateOf("light") }
     var healthGoal by remember(userId) { mutableStateOf("build_habit") }
+    var waistText by remember(userId) { mutableStateOf("") }
+    var restingHeartRateText by remember(userId) { mutableStateOf("") }
+    var systolicText by remember(userId) { mutableStateOf("") }
+    var diastolicText by remember(userId) { mutableStateOf("") }
+    var allergiesText by remember(userId) { mutableStateOf("") }
+    var healthConditionsText by remember(userId) { mutableStateOf("") }
     var previousWeightKg by remember(userId) { mutableStateOf<Double?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -97,6 +103,12 @@ internal fun HealthProfileScreen(
                 sexAtBirth = profile.sexAtBirth
                 activityLevel = profile.activityLevel
                 healthGoal = profile.healthGoal
+                waistText = profile.waistCm?.let(::formatHealthNumber) ?: ""
+                restingHeartRateText = profile.restingHeartRateBpm?.toString() ?: ""
+                systolicText = profile.bloodPressureSystolicMmhg?.toString() ?: ""
+                diastolicText = profile.bloodPressureDiastolicMmhg?.toString() ?: ""
+                allergiesText = profile.allergies
+                healthConditionsText = profile.healthConditions
             }
             snapshot.latestMeasurement?.let { measurement ->
                 weightText = formatHealthNumber(measurement.weightKg)
@@ -225,6 +237,64 @@ internal fun HealthProfileScreen(
                     onSelected = { healthGoal = it }
                 )
                 Text(
+                    healthTr(language, "МАЪЛУМОТИ ИХТИЁРИИ ТИББӢ", "ДОПОЛНИТЕЛЬНЫЕ МЕДДАННЫЕ", "OPTIONAL MEDICAL DETAILS"),
+                    color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(
+                        value = waistText,
+                        onValueChange = { waistText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(6) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(healthTr(language, "Даври миён", "Талия", "Waist")) },
+                        suffix = { Text("см") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    OutlinedTextField(
+                        value = restingHeartRateText,
+                        onValueChange = { restingHeartRateText = it.filter(Char::isDigit).take(3) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(healthTr(language, "Набзи ором", "Пульс в покое", "Resting pulse")) },
+                        suffix = { Text("bpm") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(
+                        value = systolicText,
+                        onValueChange = { systolicText = it.filter(Char::isDigit).take(3) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(healthTr(language, "Фишори болоӣ", "Верхнее давление", "Systolic")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = diastolicText,
+                        onValueChange = { diastolicText = it.filter(Char::isDigit).take(3) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(healthTr(language, "Фишори поёнӣ", "Нижнее давление", "Diastolic")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                OutlinedTextField(
+                    value = allergiesText,
+                    onValueChange = { allergiesText = it.take(1000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(healthTr(language, "Аллергия (ихтиёрӣ)", "Аллергии (необязательно)", "Allergies (optional)")) },
+                    minLines = 2,
+                    maxLines = 3
+                )
+                OutlinedTextField(
+                    value = healthConditionsText,
+                    onValueChange = { healthConditionsText = it.take(1000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(healthTr(language, "Ҳолатҳои саломатӣ (ихтиёрӣ)", "Состояния здоровья (необязательно)", "Health conditions (optional)")) },
+                    minLines = 2,
+                    maxLines = 3
+                )
+                Text(
                     healthTr(language, "Синну сол аз профили аккаунти SHAHRVAND гирифта мешавад: ", "Возраст берётся из профиля SHAHRVAND: ", "Age is taken from your SHAHRVAND account: ") + age,
                     color = palette.muted, fontSize = 10.sp
                 )
@@ -347,12 +417,12 @@ internal fun HealthProfileScreen(
                             activityLevel = activityLevel,
                             healthGoal = healthGoal,
                             previousWeightKg = previousWeightKg,
-                            waistCm = null,
-                            restingHeartRateBpm = null,
-                            bloodPressureSystolicMmhg = null,
-                            bloodPressureDiastolicMmhg = null,
-                            allergies = "",
-                            healthConditions = ""
+                            waistCm = waistText.replace(',', '.').toDoubleOrNull(),
+                            restingHeartRateBpm = restingHeartRateText.toIntOrNull(),
+                            bloodPressureSystolicMmhg = systolicText.toIntOrNull(),
+                            bloodPressureDiastolicMmhg = diastolicText.toIntOrNull(),
+                            allergies = allergiesText,
+                            healthConditions = healthConditionsText
                         )
                         previousWeightKg = parsedWeight
                         status = if (weightWasAdded) {
