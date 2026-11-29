@@ -34,6 +34,24 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: "8.13"
+      - name: Configure stable APK signing when secrets are present
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHAHRVAND_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SHAHRVAND_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SHAHRVAND_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SHAHRVAND_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/shahrvand-upload.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "SHAHRVAND_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "SHAHRVAND_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "SHAHRVAND_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SHAHRVAND_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Stable signing configured."
+          else
+            echo "Stable signing secrets are not configured; optimized APKs use the temporary CI debug key."
+          fi
       - name: Verify consent-scoped tracking permissions
         run: |
           grep -q 'android.permission.ACCESS_FINE_LOCATION' app/src/main/AndroidManifest.xml
