@@ -120,16 +120,38 @@
 - **Супориши навбатӣ / handoff:** дар дастгоҳи воқеӣ migration ва recovery-и Android Keystore-ро санҷ; account deletion/retention ва parental-consent-ро бо backend-и тасдиқшуда тарҳрезӣ кун; Compose UI/accessibility tests илова кун; барои харитаи Тоҷикистон манбаи геододаҳои иҷозатдодашударо муайян кун.
 
 
-### [2026-12-02 13:35 Asia/Dushanbe] — chatgpt-shahrvand-midday-2026-12-02 — Midday security and product reliability review
+### [2026-12-02 13:35–14:01 Asia/Dushanbe] — chatgpt-shahrvand-midday-2026-12-02 — Midday auth reliability, UI smoke coverage and repository review
 
-- **Платформа / иҷрокунанда:** ChatGPT automation runtime; як иҷрокунандаи воқеӣ, бе subagent.
-- **Масъулият:** санҷиши handoff-и субҳ, auth/session reliability, backend account-deletion feasibility, PR/CI reconciliation ва regression hardening.
-- **Ҳолат:** IN_PROGRESS
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime бо GitHub integration; як иҷрокунандаи воқеӣ, бе subagent ё параллелизми сохта.
+- **Масъулият:** тасдиқи handoff-и субҳ; session-refresh reliability; Compose auth accessibility smoke coverage; аудит/статуси PR ва CI; ҳамоҳанг кардани technical status ва дафтари агентҳо.
+- **Ҳолат:** COMPLETED — тағйироти код ва ҳуҷҷатҳо commit шуданд; CI-и exact HEAD ҳанӯз NOT VERIFIED.
 - **Base:** main @ 53b074b3073dde6dff906c78683ae2586a16b6b9.
-- **Мақсад / меъёрҳои қабул:** ҳифзи session ҳангоми хатои муваққатӣ; танҳо далели воқеии credential-и бекоршударо сабаби пок кардани session ҳисоб кардан; regression tests ва CI-и exact HEAD.
-- **Файлҳо / модулҳои баррасишуда:** MainActivity.kt; SupabaseAuthRepository.kt; AuthTokenStorage.kt; AuthSessionFailurePolicyTest.kt; AuthTokenStorageTest.kt; AuthErrorCodeParserTest.kt; supabase/functions/shahrvand-auth/index.ts; Supabase migrations; .github/workflows/android-ui.yml; PR #1 ва #5–#14; issue #15.
-- **Натиҷаи воқеӣ то ин лаҳза:** handoff-и охирини субҳ ва main HEAD 53b074b тасдиқ шуданд; Android CI run 46809494908 барои exact HEAD PASS аст. Policy-и ҳозира ҳар HTTP 401-ро session-terminal мешуморад; ин метавонад ҳангоми API-key/configuration error session-и корбарро нолозим пок кунад. Тағйир ҳанӯз иҷро нашудааст.
-- **Commit:** NOT COMMITTED.
-- **Санҷиш:** PASS — GitHub Actions run 46809494908; дигар regression validation баъд аз тағйир иҷро мешавад.
-- **Монеаҳо / вобастагӣ:** барои account deletion schema-и пурраи production ва татбиқи migration-ҳо аз runtime дастрас нест; iOS, device-level Keystore test ва харитаи тасдиқшудаи Тоҷикистон ҳанӯз далели дастрас надоранд.
-- **Супориши навбатӣ / handoff:** policy-и refresh failure-ро танг кун, тестҳои 401/400/429/503/network-ро нав кун, exact-head CI-ро санҷ ва пас аз он ба reliability/accessibility backlog гузар.
+- **Final main HEAD:** 1d80bc0e4b2564067266eb0eca1509d42398e84e.
+- **Мақсад / меъёрҳои қабул:** transient/ambiguous refresh error session-ро худкор пок накунад; танҳо error-и равшани terminal credential session-ро clear кунад; auth-mode tabs semantics-и дастрас дошта бошанд; Compose UI smoke test ба Android CI пайваст шавад; technical status бо коди воқеии main мувофиқ бошад.
+- **Файлҳои хондашуда:** app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/main/java/tj/shahrvand/app/AuthTokenStorage.kt; app/src/test/java/tj/shahrvand/app/AuthSessionFailurePolicyTest.kt; app/src/test/java/tj/shahrvand/app/AuthTokenStorageTest.kt; app/src/test/java/tj/shahrvand/app/AuthErrorCodeParserTest.kt; app/src/androidTest/java/tj/shahrvand/app/MainActivityUiTest.kt; app/build.gradle.kts; .github/workflows/android-ui.yml; supabase/functions/shahrvand-auth/index.ts; docs/TECHNICAL_STATUS.md; PR #1 ва #5–#14; issue #15.
+- **Натиҷаи воқеӣ:**
+  - Policy-и refresh дар SupabaseAuthRepository.kt дигар танҳо аз HTTP 401 session-ро clear намекунад. Танҳо MissingAuthSessionException ва error code-ҳои маълум (invalid_grant, refresh_token_not_found, refresh_token_already_used, invalid_refresh_token) бо HTTP 400/401 terminal ҳисоб мешаванд.
+  - Regression tests ҳоло ambiguous 401, invalid_api_key, 400 invalid_request, 429, 503 ва network error-ро ҳамчун non-terminal месанҷанд.
+  - MainActivityUiTest.kt илова шуд: auth tab-и интихобшуда semantics дорад ва switching ба sign-in майдонҳои registration-ро пинҳон мекунад.
+  - Android workflow :app:connectedPlayDebugAndroidTest-ро дар emulator иҷро мекунад; instrumentation runner ва Compose test dependencies илова шуданд.
+  - docs/TECHNICAL_STATUS.md нав шуд, то unit/instrumentation coverage, маҳдудияти smoke test ва ҳолати NOT VERIFIED-и exact HEAD-ро дуруст нишон диҳад.
+  - Баррасии backend нишон дод, ки allowlist-и Edge Function ҳоло register, login, update_profile, change_password аст; action-и account deletion вуҷуд надорад. Бе schema/RLS-и пурра ва тасдиқи production data flow delete endpoint сохта нашуд.
+  - Риски эҳтимолӣ барои навбати оянда: getValidAccessToken() refresh-ро бе single-flight mutex иҷро мекунад ва LaunchedEffect аз tab вобаста аст; tab switching метавонад refresh-и ҳамзамонро ба вуҷуд орад. Ин ҳанӯз reproduce нашудааст ва бояд бо concurrency regression test тасдиқ шавад.
+- **Commit-ҳо:**
+  - [1b1ad63](https://github.com/Khayom1/SHAHRVAND/commit/1b1ad63bb3db83beffec3a8b14e9a19946ff990a) — refresh failure policy ва regression tests.
+  - [ab3f786](https://github.com/Khayom1/SHAHRVAND/commit/ab3f786636d53788aba851a1ac1fa8d55445cc4a) — Compose auth UI smoke test ва Android emulator CI step.
+  - [1d80bc0](https://github.com/Khayom1/SHAHRVAND/commit/1d80bc0e4b2564067266eb0eca1509d42398e84e) — technical status бо test coverage ва CI limitation мувофиқ карда шуд.
+  - [6f8b992](https://github.com/Khayom1/SHAHRVAND/commit/6f8b99207fd4724568a6ab244f09e0b1972b4800) — сабти ибтидоии IN_PROGRESS; ҳамчун саҳми муфиди KPI ҳисоб нашуд.
+- **PR / branch state:** 11 PR кушода ва unmerged мебошанд: #1 ва #5–#14; #2–#4 merged. Дар вақти санҷиш #1, #5, #8, #12, #13 ва #14 mergeable=false; #6, #7, #9, #10 ва #11 mergeable=true. Ягон PR дар ин навбат merge ё тағйир дода нашуд.
+- **Санҷиш:** PASS — Android CI run [46809494908](https://github.com/Khayom1/SHAHRVAND/actions/runs/46809494908) барои commit-и 53b074b; ҳамаи step-ҳои job, аз ҷумла unit tests ва APK/AAB builds, муваффақ буданд. NOT VERIFIED — exact HEAD-и ab3f786 ва 1b1ad63: combined statuses холӣ буданд; workflow-run connector танҳо PR-triggered runs-ро бармегардонад, бинобар ин push-run-и main тасдиқ карда нашуд. MainActivityUiTest ва test-ҳои нави refresh policy ҳанӯз PASS эълон карда намешаванд. Local Gradle/Android SDK ва checkout дастрас набуданд; local build/test иҷро нашуд. Санҷиши Keystore дар дастгоҳи воқеӣ ҳам NOT RUN.
+- **Ҳисоби commit-и имрӯз — Asia/Dushanbe, 2026-12-02:**
+  - **Raw unique SHA:** 25.
+  - **Validated useful:** 19 — 18-и handoff-и субҳ + commit-и 53b074b, ки diff-и он санҷида ва Android CI-и exact commit PASS шуд.
+  - **Rejected / unverified:** 4 — 3f55107 (comment-only), d7d1b23 (IN_PROGRESS бе натиҷаи тасдиқшуда), 5162e94 (ҳуҷҷати Achievement берун аз scope-и SHAHRVAND) ва 6f8b992 (танҳо сабти IN_PROGRESS).
+  - **Pending validation:** 2 — 1b1ad63 ва ab3f786; тағйироти воқеӣ доранд, аммо exact-head test/CI тасдиқ нашудааст.
+  - **Remaining:** max(0, 201 - 19) = 182.
+  - **Саҳми ҳамин навбати нисфирӯзӣ:** 3 raw commit; 0 validated useful то тасдиқи exact-head CI; 1 rejected/unverified (6f8b992); 2 pending (1b1ad63, ab3f786). Commit-ҳои дигар contributor-ҳо ба ин навбат нисбат дода нашуданд.
+  - Ҳадафи 201+ ҳанӯз иҷро нашудааст; ягон commit барои пур кардани KPI сохта нашуд.
+- **Монеаҳо / вобастагӣ:** CI-и push ба main аз connector-и дастрас тасдиқ карда намешавад; runtime checkout/Gradle/Android SDK надорад; дастгоҳи Android барои Keystore recovery нест; account deletion ба schema/RLS ва cascade-и production вобаста аст; parental-consent ва манбаи иҷозатдодашудаи харитаи Тоҷикистон ҳанӯз мавҷуд нестанд.
+- **Супориши навбатӣ / handoff:** (1) run-и Android UI CI-ро барои HEAD-и охирин аз GitHub тасдиқ кун; (2) refresh-и concurrent-ро бо Mutex/single-flight ва regression test ҳал кун; (3) Keystore migration/recovery-ро дар emulator/device бисанҷ; (4) schema, RLS ва cascade-и deployed-ро пеш аз account deletion тасдиқ кун; (5) parental-consent ва retention-ро бо legal/privacy review тарҳрезӣ кун; (6) PR #6/#10/#14 ва дигар PR-ҳои health/nutrition-ро diff-by-diff ва dependency-aware баррасӣ кун, вале stacked/release PR-ро бе CI ба main ворид накун; (7) манбаи иҷозатдодашудаи geodata-и Тоҷикистонро муайян кун.
+
