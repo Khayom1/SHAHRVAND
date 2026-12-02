@@ -170,6 +170,7 @@ private fun ShahrvandApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE) }
     val tokenStorage = remember(context, prefs) { AuthTokenStorage(context, prefs) }
+    val refreshCoordinator = remember { AuthSessionRefreshCoordinator() }
 
     var language by remember { mutableStateOf(prefs.getString("language", "tg") ?: "tg") }
     var ageBand by remember { mutableStateOf(prefs.getString("age_band", null)) }
@@ -278,16 +279,28 @@ private fun ShahrvandApp() {
         if (accessToken.isBlank() || refreshToken.isBlank()) {
             throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
         }
-        if (expiresAt <= System.currentTimeMillis() / 1000L + 120L) {
-            val tokens = SupabaseAuthRepository.refreshSession(refreshToken).getOrThrow()
-            tokenStorage.save(
-                AuthTokenSession(tokens.accessToken, tokens.refreshToken, tokens.expiresAt)
-            )
-            accessToken = tokens.accessToken
-            refreshToken = tokens.refreshToken
-            expiresAt = tokens.expiresAt
-        }
-        return accessToken
+        refreshCoordinator.refreshIfNeeded(
+            shouldRefresh = {
+                expiresAt <= System.currentTimeMillis() / 1000L + 120L
+            },
+            refresh = {
+                val currentRefreshToken = refreshToken
+                if (currentRefreshToken.isBlank()) {
+                    throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
+                }
+                SupabaseAuthRepository.refreshSession(currentRefreshToken).getOrThrow()
+            },
+            persist = { tokens ->
+                tokenStorage.save(
+                    AuthTokenSession(tokens.accessToken, tokens.refreshToken, tokens.expiresAt)
+                )
+                accessToken = tokens.accessToken
+                refreshToken = tokens.refreshToken
+                expiresAt = tokens.expiresAt
+            }
+        )
+        return accessToken.takeIf { it.isNotBlank() }
+            ?: throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
     }
 
     LaunchedEffect(authErrorMessage, isAuthenticated) {

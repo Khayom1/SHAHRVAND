@@ -50,11 +50,16 @@ jobs:
         run: gradle :app:testPlayDebugUnitTest :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease
       - name: Run Compose auth accessibility smoke tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted runners may not expose KVM. The emulator requires this
+          # explicit opt-in when the action falls back to software CPU emulation.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
           disable-animations: true
           script: gradle :app:connectedPlayDebugAndroidTest
       - name: Report optimized APK size
