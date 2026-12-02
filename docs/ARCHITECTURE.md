@@ -81,7 +81,7 @@ RLS is enabled on the reviewed owner-specific notes, finance, activity-session, 
 ## Data and privacy boundaries
 
 - Registration sends first name, optional last name, age, and login. Supabase Auth handles passwords; a technical email identity is derived from the login, so users are not asked for a real email or phone.
-- Session tokens are stored in app-private Android SharedPreferences.
+- Access and refresh tokens are stored as AES/GCM ciphertext in app-private Android SharedPreferences. The AES key is generated and retained by Android Keystore; legacy plaintext token keys are removed only after encrypted values are durably committed.
 - GPS coordinates are processed locally during a task. The activity evidence payload contains distance, sample count, accuracy, maximum speed, step count, and a route hash, not raw coordinates.
 - Pose evidence contains derived repetition/frame/visibility/confidence metrics; the pose flow does not upload photos or video.
 - Sleep reward requests send wake date, start/end timestamps, source package, and manual flag for eligible automatic Samsung Health data. Sleep stages are not included in the reward payload.

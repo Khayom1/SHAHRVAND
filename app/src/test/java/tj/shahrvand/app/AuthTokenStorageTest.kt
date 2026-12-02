@@ -120,11 +120,63 @@ class AuthTokenStorageTest {
         assertEquals("legacy-access", legacy.getString("access_token"))
     }
 
+    @Test
+    fun failedEncryptedWritePreservesLegacyTokensForRetry() {
+        val secure = MemoryTokenPreferences(failWrites = true)
+        val legacy = MemoryTokenPreferences()
+        legacy.write(
+            mapOf("access_token" to "legacy-access", "refresh_token" to "legacy-refresh"),
+            mapOf("session_expires_at" to 1_900_000_000L)
+        )
+        val storage = AuthTokenStorage(secure, legacy, testCipher())
+
+        try {
+            storage.load()
+            fail("A failed encrypted write must stop migration")
+        } catch (_: IllegalStateException) {
+            // Legacy values remain until encrypted storage is durable.
+        }
+
+        assertEquals("legacy-access", legacy.getString("access_token"))
+        assertEquals("legacy-refresh", legacy.getString("refresh_token"))
+        assertNull(secure.getString("access_token_encrypted_v1"))
+    }
+
+    @Test
+    fun corruptEncryptedSessionDoesNotFallBackToLegacyPlaintext() {
+        val secure = MemoryTokenPreferences()
+        val legacy = MemoryTokenPreferences()
+        secure.write(
+            mapOf(
+                "access_token_encrypted_v1" to "v1.bad.bad",
+                "refresh_token_encrypted_v1" to "v1.bad.bad"
+            ),
+            mapOf("session_expires_at_v1" to 100L)
+        )
+        legacy.write(
+            mapOf("access_token" to "legacy-access", "refresh_token" to "legacy-refresh"),
+            emptyMap()
+        )
+        val storage = AuthTokenStorage(secure, legacy, testCipher())
+
+        try {
+            storage.load()
+            fail("Corrupt encrypted data must not trigger plaintext fallback")
+        } catch (_: Exception) {
+            // Require re-authentication rather than using legacy plaintext.
+        }
+
+        assertEquals("legacy-access", legacy.getString("access_token"))
+        assertEquals("legacy-refresh", legacy.getString("refresh_token"))
+    }
+
     private fun testCipher() = AesGcmTokenCipher(
         keyProvider = { SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES") }
     )
 
-    private class MemoryTokenPreferences : TokenPreferences {
+    private class MemoryTokenPreferences(
+        private val failWrites: Boolean = false
+    ) : TokenPreferences {
         private val strings = mutableMapOf<String, String>()
         private val longs = mutableMapOf<String, Long>()
 
@@ -134,6 +186,7 @@ class AuthTokenStorageTest {
             longs[key] ?: defaultValue
 
         override fun write(strings: Map<String, String>, longs: Map<String, Long>): Boolean {
+            if (failWrites) return false
             this.strings.putAll(strings)
             this.longs.putAll(longs)
             return true

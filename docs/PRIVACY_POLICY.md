@@ -11,7 +11,7 @@
 - Registration sends first name, optional last name, age, and chosen login to the Supabase Edge Function.
 - The function creates a Supabase Auth user and a row in `shahrvand_profiles`. A technical email identity is derived from the login; users are not asked for a real email address or phone number.
 - Supabase Auth handles passwords. Passwords are not stored in the application profile table.
-- Access and refresh session tokens are stored in app-private Android SharedPreferences.
+- New and migrated access/refresh session tokens are stored as AES/GCM-encrypted values in app-private SharedPreferences; the key is managed by Android Keystore. Legacy plaintext keys are removed only after encrypted persistence succeeds, and the app does not use legacy plaintext values when migration fails.
 - The application currently accepts ages 7–120. The reviewed client flow does not implement a verified parent/guardian-consent workflow.
 
 ## Personal-space data
@@ -52,7 +52,7 @@ Authenticated users can request weekly, monthly, and all-time leaderboard views.
 - Health Connect READ_STEPS and READ_SLEEP require separate user permissions.
 - The reviewed manifest does not declare microphone, contacts, SMS, or background-location permissions.
 - Supabase may process IP address, request time, and standard HTTP metadata in service/security logs.
-- Local preferences include language/theme/font settings, local daily checklist state, cached totals, profile display values, and session tokens.
+- Local preferences include language/theme/font settings, local daily checklist state, cached totals, and profile display values. Session credentials are stored as encrypted ciphertext after successful migration, with the AES key held by Android Keystore.
 
 ## User controls and current gaps
 

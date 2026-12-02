@@ -277,8 +277,8 @@ private fun ShahrvandApp() {
         return accessToken
     }
 
-    LaunchedEffect(authErrorMessage) {
-        if (authErrorMessage.isNotBlank()) {
+    LaunchedEffect(authErrorMessage, isAuthenticated) {
+        if (authErrorMessage.isNotBlank() && isAuthenticated) {
             val result = snackbarHostState.showSnackbar(
                 message = authErrorMessage,
                 actionLabel = tr(language, "Такрор", "Повторить", "Retry"),
@@ -392,7 +392,11 @@ private fun ShahrvandApp() {
             LocalDensity provides scaledDensity,
             LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFontFamily)
         ) {
-        AuthScreen(language = language, onLanguage = ::changeLanguage) { account ->
+        AuthScreen(
+            language = language,
+            onLanguage = ::changeLanguage,
+            externalError = authErrorMessage
+        ) { account ->
             val stored = runCatching {
                 tokenStorage.save(AuthTokenSession(account.accessToken, account.refreshToken, account.expiresAt))
             }
@@ -405,6 +409,7 @@ private fun ShahrvandApp() {
                 )
                 return@AuthScreen
             }
+            authErrorMessage = ""
             isAuthenticated = true
             ageBand = account.ageBand
             nickname = account.login
@@ -1452,6 +1457,7 @@ private fun SettingsDialog(
 private fun AuthScreen(
     language: String,
     onLanguage: (String) -> Unit,
+    externalError: String,
     onAuthenticated: (ShahrvandAccount) -> Unit
 ) {
     var isRegister by remember { mutableStateOf(true) }
@@ -1499,7 +1505,10 @@ private fun AuthScreen(
                     supportingText = if (isRegister) ({ Text(tr(language, "4–24 аломат; a–z, 0–9, нуқта, _ ё -", "4–24 символа; a–z, 0–9, точка, _ или -", "4–24 characters; a–z, 0–9, dot, _ or -")) }) else null)
                 OutlinedTextField(password, { password = it; errorText = "" }, Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), label = { Text(tr(language, "Парол", "Пароль", "Password")) })
-                if (errorText.isNotBlank()) Text(errorText, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 17.sp)
+                val visibleError = externalError.ifBlank { errorText }
+                if (visibleError.isNotBlank()) {
+                    Text(visibleError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 17.sp)
+                }
                 Button(onClick = {
                     if (loading) return@Button
                     loading = true

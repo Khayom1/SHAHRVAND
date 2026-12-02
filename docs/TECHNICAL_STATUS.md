@@ -75,11 +75,11 @@ The public website is deployed by the single maintained `web-preview.yml` workfl
 
 1. **Account/data deletion:** the app can delete individual notes and financial entries, but has no self-service account deletion or user-facing deletion for server-side activity/sleep evidence. Implement a verified private request flow and retention/deletion policy.
 2. **Minors:** accounts from age 7 are accepted, but the reviewed client has no verified parent/guardian-consent workflow. Resolve legal and product safeguards before public release to minors.
-3. **Session-token storage:** access/refresh tokens are held in app-private SharedPreferences; evaluate Android Keystore-backed encryption and safe token migration.
-4. **Transient authentication failures:** the current main flow clears the local session on any token-refresh exception. A temporary network/server failure can therefore sign the user out; distinguish invalid/expired refresh credentials from transient failures.
+3. **Session-token storage:** access/refresh tokens are now encrypted at rest with AES/GCM; the key is managed by Android Keystore. One-time migration removes legacy plaintext SharedPreferences values only after encrypted persistence succeeds. Physical-device migration/recovery testing remains a release gate.
+4. **Transient authentication failures:** fixed on main — network/5xx/429 and other non-terminal refresh errors preserve the session and offer retry; terminal invalid refresh credentials clear it. Structured error-code precedence is covered by unit tests.
 5. **Privacy assurance:** validate Supabase RLS and RPC privileges against the deployed project, not only migration files; review logs for accidental personal-data leakage.
 6. **Accessibility and localization:** add Compose UI tests for Tajik/Russian/English, screen readers, contrast, font scaling, and narrow/large screens.
-7. **Performance:** GPS route hashing currently recalculates a digest from the accumulated in-memory route string on every accepted sample; profile it and consider incremental hashing.
+7. **Performance:** GPS route hashing is now deferred until activity submission and computed once from the bounded route snapshot; continue profiling long sessions for memory and battery usage.
 8. **Maintainability:** split the large MainActivity orchestration into feature-level state holders and navigation boundaries.
 9. **Release signing/device QA:** test on real Android devices and sign with an owner-controlled production keystore before Play submission.
 
@@ -91,7 +91,7 @@ As of this snapshot, PRs #1 and #5–#14 remain open/unmerged. PRs #2–#4 are m
 
 - Implement account deletion, retention, and export controls with server-side auditability.
 - Add a parent/guardian consent and child-safety model before onboarding minors.
-- Harden session storage and make token refresh resilient to temporary network failure.
+- Validate Android Keystore migration and recovery on physical devices; add UI/accessibility/instrumentation coverage.
 - Add UI/accessibility/instrumentation coverage.
 - Integrate nutrition and health PR work only after diff review, conflict resolution, and CI.
 - Design a verified Tajikistan maps/geodata module with an approved data source.

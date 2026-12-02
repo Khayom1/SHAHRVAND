@@ -13,6 +13,14 @@ class AuthErrorCodeParserTest {
     }
 
     @Test
+    fun prefersSpecificCodeOverGenericErrorField() {
+        assertEquals(
+            "refresh_token_not_found",
+            AuthErrorCodeParser.from(null, "bad_request", "refresh_token_not_found")
+        )
+    }
+
+    @Test
     fun fallsBackToErrorOrNonNumericCode() {
         assertEquals("invalid_grant", AuthErrorCodeParser.from(null, "invalid_grant", "400"))
         assertEquals("invalid_grant", AuthErrorCodeParser.from(null, null, "invalid_grant"))

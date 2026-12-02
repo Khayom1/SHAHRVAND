@@ -66,7 +66,7 @@
   <div class="callout"><strong>Summary:</strong> SHAHRVAND stores accounts, profiles, notes, and financial entries in Supabase. When users start GPS activities, pose exercises, learning tasks, or an eligible sleep reward, selected evidence is sent to the server. Leaderboards are available to signed-in users. A real email address or phone number is not required.</div>
 
   <h2>1. Accounts and personal information</h2>
-  <p>Registration sends first name, optional last name, age, and chosen login to Supabase for the user's profile. Supabase Auth handles the password; it is not stored in the profile table. An internal technical email identity is derived from the login, but users do not enter a real email address or phone number. Session tokens are stored in the app's private local storage.</p>
+  <p>Registration sends first name, optional last name, age, and chosen login to Supabase for the user's profile. Supabase Auth handles the password; it is not stored in the profile table. An internal technical email identity is derived from the login, but users do not enter a real email address or phone number. Access and refresh session tokens are stored as AES/GCM-encrypted values in app-private local storage; the encryption key is managed by Android Keystore. Existing plaintext token values are removed only after encrypted migration succeeds.</p>
   <p>Notes, plans, reports, and events may contain personal text. Financial records include amount, income/expense type, category, date, and an optional comment. These records are stored in the signed-in user's Supabase account. The five selected interest topics are also stored server-side.</p>
 
   <h2>2. Activity, learning, and evidence</h2>

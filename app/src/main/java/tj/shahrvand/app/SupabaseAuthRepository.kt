@@ -56,9 +56,9 @@ internal class MissingAuthSessionException(message: String) : IllegalStateExcept
 internal object AuthErrorCodeParser {
     fun from(errorCode: String?, error: String?, code: String?): String =
         errorCode.present()
-            ?: error.present()
             ?: code.present()?.takeIf { it.toIntOrNull() == null }
-            .orEmpty()
+            ?: error.present()
+            ?: ""
 
     private fun String?.present(): String? =
         this?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
