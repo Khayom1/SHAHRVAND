@@ -175,6 +175,9 @@ private fun ShahrvandApp() {
     var isAuthenticated by remember {
         mutableStateOf(prefs.getBoolean("auth_signed_in", false) && accessToken.isNotBlank() && refreshToken.isNotBlank())
     }
+    var authErrorMessage by remember { mutableStateOf("") }
+    var authRetryCount by remember { mutableIntStateOf(0) }
+    val snackbarHostState = remember { SnackbarHostState() }
     var nickname by remember { mutableStateOf(prefs.getString("nickname", "") ?: "") }
     var accountFirstName by remember { mutableStateOf(prefs.getString("first_name", "") ?: "") }
     var accountLastName by remember { mutableStateOf(prefs.getString("last_name", "") ?: "") }
@@ -248,7 +251,7 @@ private fun ShahrvandApp() {
 
     suspend fun getValidAccessToken(): String {
         if (accessToken.isBlank() || refreshToken.isBlank()) {
-            throw IllegalStateException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
+            throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
         }
         if (expiresAt <= System.currentTimeMillis() / 1000L + 120L) {
             val tokens = SupabaseAuthRepository.refreshSession(refreshToken).getOrThrow()
@@ -264,19 +267,48 @@ private fun ShahrvandApp() {
         return accessToken
     }
 
-    LaunchedEffect(isAuthenticated, tab) {
+    LaunchedEffect(authErrorMessage) {
+        if (authErrorMessage.isNotBlank()) {
+            val result = snackbarHostState.showSnackbar(
+                message = authErrorMessage,
+                actionLabel = tr(language, "Такрор", "Повторить", "Retry"),
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                authErrorMessage = ""
+                authRetryCount += 1
+            } else {
+                authErrorMessage = ""
+            }
+        }
+    }
+
+    LaunchedEffect(isAuthenticated, tab, authRetryCount) {
         if (isAuthenticated && tab != 3) {
             val token = try {
                 getValidAccessToken()
-            } catch (_: Exception) {
-                prefs.edit().putBoolean("auth_signed_in", false)
-                    .remove("access_token").remove("refresh_token").remove("session_expires_at").apply()
-                accessToken = ""
-                refreshToken = ""
-                expiresAt = 0L
-                isAuthenticated = false
+            } catch (error: Exception) {
+                achievementSummaryLoading = false
+                if (AuthSessionFailurePolicy.shouldClearSession(error)) {
+                    prefs.edit().putBoolean("auth_signed_in", false)
+                        .remove("access_token").remove("refresh_token").remove("session_expires_at").apply()
+                    accessToken = ""
+                    refreshToken = ""
+                    expiresAt = 0L
+                    isAuthenticated = false
+                    authErrorMessage = ""
+                } else {
+                    authErrorMessage = tr(
+                        language,
+                        "Пайвастшавӣ муваққатан дастнорас аст. Маълумоти маҳаллӣ нигоҳ дошта шуд; дубора кӯшиш кунед.",
+                        "Соединение временно недоступно. Локальные данные сохранены; попробуйте снова.",
+                        "Connection is temporarily unavailable. Local data is preserved; please retry."
+                    )
+                }
                 return@LaunchedEffect
             }
+            authErrorMessage = ""
 
             achievementSummaryLoading = true
             val serverSummary = runCatching {
@@ -387,6 +419,7 @@ private fun ShahrvandApp() {
     Scaffold(
         modifier = Modifier.fillMaxSize().shahrvandCanvas(),
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             val labels = listOf(
                 tr(language, "Асосӣ", "Главная", "Home"),

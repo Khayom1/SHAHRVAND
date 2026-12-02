@@ -45,6 +45,33 @@ data class ShahrvandTokens(
     val expiresAt: Long
 )
 
+internal class AuthHttpException(
+    val statusCode: Int,
+    val errorCode: String,
+    message: String
+) : IllegalStateException(message)
+
+internal class MissingAuthSessionException(message: String) : IllegalStateException(message)
+
+internal object AuthSessionFailurePolicy {
+    private val terminalRefreshErrors = setOf(
+        "invalid_grant",
+        "refresh_token_not_found",
+        "refresh_token_already_used",
+        "invalid_refresh_token"
+    )
+
+    fun shouldClearSession(error: Throwable): Boolean = when (error) {
+        is MissingAuthSessionException -> true
+        is AuthHttpException -> {
+            error.statusCode == 401 ||
+                (error.statusCode == 400 &&
+                    error.errorCode.trim().lowercase(java.util.Locale.ROOT) in terminalRefreshErrors)
+        }
+        else -> false
+    }
+}
+
 object SupabaseAuthRepository {
     private const val TAG = "ShahrvandAuth"
     private val baseUrl get() = BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -167,7 +194,9 @@ object SupabaseAuthRepository {
 
     suspend fun refreshSession(refreshToken: String): Result<ShahrvandTokens> = withContext(Dispatchers.IO) {
         runCatching {
-            require(refreshToken.isNotBlank()) { "Сессия ба охир расид. Дубора ворид шавед." }
+            if (refreshToken.isBlank()) {
+                throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
+            }
             val response = request(
                 "/auth/v1/token?grant_type=refresh_token",
                 "POST",
@@ -286,12 +315,15 @@ object SupabaseAuthRepository {
             val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val errorBody = runCatching { JSONObject(response) }.getOrNull()
-                val errorCode = errorBody?.optString("error").orEmpty()
+                val errorCode = listOf("error", "code", "error_code")
+                    .firstNotNullOfOrNull { key ->
+                        errorBody?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+                    }.orEmpty()
                 val message = errorBody?.optString("msg")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("error_description")?.takeIf { it.isNotBlank() }
-                    ?: humanError(errorCode.ifBlank { errorBody?.optString("error").orEmpty() })
-                error(message)
+                    ?: humanError(errorCode)
+                throw AuthHttpException(code, errorCode, message)
             }
             return when {
                 response.isBlank() -> JSONObject()
