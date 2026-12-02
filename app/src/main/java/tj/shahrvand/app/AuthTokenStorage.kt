@@ -141,7 +141,7 @@ internal class AndroidKeystoreTokenCipher : TokenCipher {
  * Stores session credentials encrypted at rest and migrates the legacy plaintext keys
  * only after both encrypted credentials have been durably committed.
  */
-internal class AuthTokenStorage private constructor(
+internal class AuthTokenStorage(
     private val securePreferences: TokenPreferences,
     private val legacyPreferences: TokenPreferences,
     private val cipher: TokenCipher
