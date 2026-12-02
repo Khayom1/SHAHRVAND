@@ -5,6 +5,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,6 +89,34 @@ class AuthSessionRefreshCoordinatorTest {
         assertEquals(1, refreshCalls)
         assertEquals(0, persistCalls)
         assertTrue(results.all { it.exceptionOrNull() === expectedFailure })
+    }
+
+    @Test
+    fun cancelledRefreshOwnerReleasesTheCoordinatorForALaterRetry() = runBlocking {
+        val coordinator = AuthSessionRefreshCoordinator<String>()
+        val refreshStarted = CompletableDeferred<Unit>()
+
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+            coordinator.refreshIfNeeded(
+                shouldRefresh = { true },
+                refresh = {
+                    refreshStarted.complete(Unit)
+                    awaitCancellation()
+                },
+                persist = {}
+            )
+        }
+
+        refreshStarted.await()
+        owner.cancelAndJoin()
+
+        val retry = coordinator.refreshIfNeeded(
+            shouldRefresh = { true },
+            refresh = { "retry-succeeded" },
+            persist = {}
+        )
+
+        assertEquals("retry-succeeded", retry)
     }
 
     @Test

@@ -1,8 +1,10 @@
 package tj.shahrvand.app
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Shares one refresh attempt (including its failure) among concurrent callers.
@@ -45,8 +47,11 @@ internal class AuthSessionRefreshCoordinator<T : Any> {
                 attempt.completeExceptionally(error)
                 throw error
             } finally {
-                mutex.withLock {
-                    if (inFlight === attempt) inFlight = null
+                // A cancelled caller must not strand a completed deferred in inFlight.
+                withContext(NonCancellable) {
+                    mutex.withLock {
+                        if (inFlight === attempt) inFlight = null
+                    }
                 }
             }
         }
