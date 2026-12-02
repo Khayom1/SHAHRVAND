@@ -1,38 +1,71 @@
-# SHAHRVAND V1 privacy policy
+# SHAHRVAND — Privacy and Data-Handling Notice
 
-**Version:** 1.0.0  
-**Effective date:** 2026-11-24  
-**Public policy page:** [site/privacy/index.html](../site/privacy/index.html)
+**Technical snapshot:** 2026-12-02  
+**App version in main:** 1.0.1 (versionCode 2)  
+**Public policy:** [site/privacy/index.html](../site/privacy/index.html)
 
-## Data stored locally
+> This document describes data flows observed in the current `main` source and Supabase migrations. It is a technical disclosure, not legal advice. The owner must review local child-privacy, health-data, consumer-protection, and app-store requirements before public release.
 
-The app may store an optional nickname, selected age band, language, XP, completed mission count, and today's mission IDs in app-private Android preferences. It does not require a real name, surname, date of birth, phone number, or email.
+## Account and profile
 
-## Optional sleep data
+- Registration sends first name, optional last name, age, and chosen login to the Supabase Edge Function.
+- The function creates a Supabase Auth user and a row in `shahrvand_profiles`. A technical email identity is derived from the login; users are not asked for a real email address or phone number.
+- Supabase Auth handles passwords. Passwords are not stored in the application profile table.
+- Access and refresh session tokens are stored in app-private Android SharedPreferences.
+- The application currently accepts ages 7–120. The reviewed client flow does not implement a verified parent/guardian-consent workflow.
 
-When a user opens the Sleep section and grants Health Connect's `READ_SLEEP` permission, the app reads available `SleepSessionRecord` entries, including session start/end times and recorded sleep stages. These health records are processed on the device only; they are not uploaded to Supabase or the SHAHRVAND server. The app stores only local XP and a per-night reward marker in app-private preferences. The user can revoke the permission at any time in Health Connect settings. If a provider such as Samsung Health supplies an estimated or user-confirmed time, the app labels it as such; it is used only for personal XP and is not submitted to the server leaderboard.
+## Personal-space data
 
-## Network behaviour by age band
+- Notes, plans, reports, and events are stored in `shahrvand_notes`.
+- Income/expense entries are stored in `shahrvand_financial_entries`, including amount, category, date, and optional comment.
+- Selected interest topics are stored in `shahrvand_user_interests`.
+- Notes and financial entries have owner-scoped RLS policies and individual delete operations in the app.
 
-- **7–12 and 13–17:** bundled mission catalogue only. No request to Supabase or another application server is made. Profile and progress remain local.
-- **18+:** the app may issue a read-only GET request for the public mission catalogue. The request does not include nickname, age band, profile, XP, mission history, or a user identifier. If the request fails, the app uses the bundled catalogue. The hosting provider may process IP address, request time, and standard HTTP request metadata in operational/security logs.
+## Activity and learning evidence
 
-No Supabase account is created and no user authentication is performed.
+When a user starts and submits an activity, the app sends a server session identifier, nonce, and evidence JSON to Supabase. The database stores the task, challenge date, timestamps, status, XP, and evidence.
 
-## Not used in V1
+- GPS activities: distance, GPS sample count, average accuracy, maximum speed, step count, and a route hash are submitted. The client processes raw GPS coordinates locally and does not include raw coordinates in the evidence payload.
+- Pose exercises: repetition count, camera frame count, pose visibility ratio, and confidence are submitted. The evidence flow does not upload camera images or video.
+- Learning activities: foreground time, quiz total/correct count, and selected interest codes are submitted.
+- Health Connect READ_STEPS is requested separately; a step total may be included in GPS activity evidence.
 
-- GPS or precise location
-- Camera, microphone, contacts, SMS, or photo/video uploads
-- Chat or direct messages
-- Advertising or behavioural analytics SDKs
-- Public user leaderboard
+Activity sessions are owner-readable under RLS. The current app does not expose a user-facing delete operation for activity evidence.
 
-## User control
+## Sleep data
 
-The in-app Settings screen provides a local data reset. Uninstalling the app also removes app-private local data. There is no server-side user profile to delete in V1.
+- The app reads Health Connect `SleepSessionRecord` only after READ_SLEEP permission is granted.
+- Only a qualifying automatic Samsung Health source record is eligible for the +15 XP server reward. Manual records and other providers are not submitted for this reward.
+- The app submits wake date, session start/end timestamps, source package, and manual flag to `shahrvand_award_sleep_xp`.
+- Supabase stores wake date, week start, start/end timestamps, duration, source package, XP awarded, and user ID in `shahrvand_sleep_completions`.
+- Sleep stages are not sent in the award payload. Sleep completion rows are owner-readable under RLS and their XP contributes to aggregate leaderboard results.
+- No user-facing delete operation for server-side sleep completions was found in the reviewed client.
 
-## Child safety
+## Leaderboard visibility
 
-Children should ask a parent or responsible adult before outdoor tasks or activities requiring permission. Points represent personal progress; they are not money, official verification, or a health assessment.
+Authenticated users can request weekly, monthly, and all-time leaderboard views. The client displays login, rank, XP, verified task count, and achievement badges. Profile first/last names and personal notes/financial records are not shown in the leaderboard.
 
-The policy is also published in Tajik, Russian, and English at the public policy page. The actual Google Play Data safety declaration must be completed against the final signed APK and store configuration before submission.
+## Permissions and local processing
+
+- GPS location is used only during a user-started location task and is surfaced through a foreground-service notification.
+- Camera access is used for on-device pose analysis after permission is granted; only derived metrics are submitted.
+- Health Connect READ_STEPS and READ_SLEEP require separate user permissions.
+- The reviewed manifest does not declare microphone, contacts, SMS, or background-location permissions.
+- Supabase may process IP address, request time, and standard HTTP metadata in service/security logs.
+- Local preferences include language/theme/font settings, local daily checklist state, cached totals, profile display values, and session tokens.
+
+## User controls and current gaps
+
+- Users can delete individual notes and financial entries.
+- Local reset/sign-out does not delete server-side profile, activity, or sleep records.
+- The reviewed client does not provide self-service account deletion or deletion of server-side activity/sleep evidence. Uninstalling the app does not delete Supabase data.
+- A private, verified account/data-deletion process and a retention policy should be implemented before public release.
+- A verified parental-consent workflow is not present in the reviewed client. This is a release blocker for minors wherever such consent is required.
+- Google Play Data safety declarations and jurisdiction-specific legal review must be completed against the final signed artifact and actual deployed Supabase configuration.
+
+## Security and access controls observed
+
+- Notes and financial entries use owner-scoped Row Level Security.
+- Activity sessions and sleep completion records use owner-scoped Row Level Security for direct reads; leaderboard RPCs expose aggregate ranking fields to authenticated users.
+- The auth Edge Function uses Supabase service credentials server-side; no service-role key is included in the Android build configuration reviewed here.
+- This document is not a substitute for a full Supabase policy review, penetration test, retention assessment, or legal review.
