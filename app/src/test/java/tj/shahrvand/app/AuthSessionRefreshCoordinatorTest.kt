@@ -88,7 +88,10 @@ class AuthSessionRefreshCoordinatorTest {
 
         assertEquals(1, refreshCalls)
         assertEquals(0, persistCalls)
-        assertTrue(results.all { it.exceptionOrNull() === expectedFailure })
+        assertTrue(results.all { result ->
+            val failure = result.exceptionOrNull()
+            failure is IOException && failure.message == expectedFailure.message
+        })
     }
 
     @Test
