@@ -166,16 +166,28 @@ private fun safeNickname(raw: String): String =
 private fun ShahrvandApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE) }
+    val tokenStorage = remember(context, prefs) { AuthTokenStorage(context, prefs) }
+    val initialTokenLoad = remember(tokenStorage) { runCatching { tokenStorage.load() } }
+    val initialTokens = initialTokenLoad.getOrNull()
 
     var language by remember { mutableStateOf(prefs.getString("language", "tg") ?: "tg") }
     var ageBand by remember { mutableStateOf(prefs.getString("age_band", null)) }
-    var accessToken by remember { mutableStateOf(prefs.getString("access_token", "") ?: "") }
-    var refreshToken by remember { mutableStateOf(prefs.getString("refresh_token", "") ?: "") }
-    var expiresAt by remember { mutableLongStateOf(prefs.getLong("session_expires_at", 0L)) }
+    var accessToken by remember { mutableStateOf(initialTokens?.accessToken.orEmpty()) }
+    var refreshToken by remember { mutableStateOf(initialTokens?.refreshToken.orEmpty()) }
+    var expiresAt by remember { mutableLongStateOf(initialTokens?.expiresAt ?: 0L) }
     var isAuthenticated by remember {
         mutableStateOf(prefs.getBoolean("auth_signed_in", false) && accessToken.isNotBlank() && refreshToken.isNotBlank())
     }
-    var authErrorMessage by remember { mutableStateOf("") }
+    var authErrorMessage by remember {
+        mutableStateOf(
+            if (initialTokenLoad.isFailure) tr(
+                language,
+                "Сессияи ҳифзшударо кушода натавонистем. Лутфан дубора ворид шавед.",
+                "Не удалось открыть защищённую сессию. Войдите снова.",
+                "The protected session could not be opened. Please sign in again."
+            ) else ""
+        )
+    }
     var authRetryCount by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     var nickname by remember { mutableStateOf(prefs.getString("nickname", "") ?: "") }
@@ -255,14 +267,12 @@ private fun ShahrvandApp() {
         }
         if (expiresAt <= System.currentTimeMillis() / 1000L + 120L) {
             val tokens = SupabaseAuthRepository.refreshSession(refreshToken).getOrThrow()
+            tokenStorage.save(
+                AuthTokenSession(tokens.accessToken, tokens.refreshToken, tokens.expiresAt)
+            )
             accessToken = tokens.accessToken
             refreshToken = tokens.refreshToken
             expiresAt = tokens.expiresAt
-            prefs.edit()
-                .putString("access_token", accessToken)
-                .putString("refresh_token", refreshToken)
-                .putLong("session_expires_at", expiresAt)
-                .apply()
         }
         return accessToken
     }
@@ -291,6 +301,7 @@ private fun ShahrvandApp() {
             } catch (error: Exception) {
                 achievementSummaryLoading = false
                 if (AuthSessionFailurePolicy.shouldClearSession(error)) {
+                    runCatching { tokenStorage.clear() }
                     prefs.edit().putBoolean("auth_signed_in", false)
                         .remove("access_token").remove("refresh_token").remove("session_expires_at").apply()
                     accessToken = ""
@@ -382,6 +393,18 @@ private fun ShahrvandApp() {
             LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFontFamily)
         ) {
         AuthScreen(language = language, onLanguage = ::changeLanguage) { account ->
+            val stored = runCatching {
+                tokenStorage.save(AuthTokenSession(account.accessToken, account.refreshToken, account.expiresAt))
+            }
+            if (stored.isFailure) {
+                authErrorMessage = tr(
+                    language,
+                    "Сессияро бехатар нигоҳ дошта натавонистем. Лутфан дубора кӯшиш кунед.",
+                    "Не удалось безопасно сохранить сессию. Попробуйте ещё раз.",
+                    "The session could not be stored securely. Please try again."
+                )
+                return@AuthScreen
+            }
             isAuthenticated = true
             ageBand = account.ageBand
             nickname = account.login
@@ -394,9 +417,6 @@ private fun ShahrvandApp() {
             expiresAt = account.expiresAt
             prefs.edit()
                 .putBoolean("auth_signed_in", true)
-                .putString("access_token", account.accessToken)
-                .putString("refresh_token", account.refreshToken)
-                .putLong("session_expires_at", account.expiresAt)
                 .putString("auth_user_id", account.userId)
                 .putString("first_name", account.firstName)
                 .putString("last_name", account.lastName ?: "")
@@ -644,6 +664,7 @@ private fun ShahrvandApp() {
                     .apply()
             },
             onSignOut = {
+                runCatching { tokenStorage.clear() }
                 prefs.edit()
                     .putBoolean("auth_signed_in", false)
                     .remove("access_token")
