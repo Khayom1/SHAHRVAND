@@ -11,6 +11,15 @@ object ProgressRules {
     fun competitionDate(now: Instant = Instant.now()): LocalDate =
         now.atZone(competitionZone).toLocalDate()
 
+    fun millisUntilNextCompetitionDay(now: Instant = Instant.now()): Long {
+        val nextDayStart = now.atZone(competitionZone)
+            .toLocalDate()
+            .plusDays(1)
+            .atStartOfDay(competitionZone)
+            .toInstant()
+        return java.time.Duration.between(now, nextDayStart).toMillis().coerceAtLeast(1L)
+    }
+
     fun levelFor(totalXp: Int): Int = (totalXp.coerceAtLeast(0) / XP_PER_LEVEL) + 1
 
     fun levelProgress(totalXp: Int): Float =

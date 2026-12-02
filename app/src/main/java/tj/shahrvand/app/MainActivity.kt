@@ -207,15 +207,42 @@ private fun ShahrvandApp() {
         else -> FontFamily.Default
     }
 
-    val today = remember { ProgressRules.competitionDate().toString() }
-    val storedDay = remember { prefs.getString("progress_day", "") ?: "" }
-    if (storedDay != today) {
-        prefs.edit().putString("progress_day", today)
-            .putStringSet("completed_today", emptySet()).apply()
-    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var today by remember { mutableStateOf(ProgressRules.competitionDate().toString()) }
     val completedToday = remember {
         mutableStateListOf<String>().apply {
             addAll(prefs.getStringSet("completed_today", emptySet()) ?: emptySet())
+        }
+    }
+
+    // Keep the Dushanbe day boundary current even while the app stays open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(ProgressRules.millisUntilNextCompetitionDay())
+            today = ProgressRules.competitionDate().toString()
+        }
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                today = ProgressRules.competitionDate().toString()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(today) {
+        val storedDay = prefs.getString("progress_day", "") ?: ""
+        if (storedDay != today) {
+            completedToday.clear()
+            prefs.edit()
+                .putString("progress_day", today)
+                .putStringSet("completed_today", emptySet())
+                .apply()
+        } else {
+            val savedIds = prefs.getStringSet("completed_today", emptySet()) ?: emptySet()
+            completedToday.clear()
+            completedToday.addAll(savedIds)
         }
     }
 
