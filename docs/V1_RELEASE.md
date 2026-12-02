@@ -1,58 +1,59 @@
-# SHAHRVAND — V1 public release definition
+# SHAHRVAND — Release Scope and Readiness
 
-**Target version:** 1.0.0  
-**Branch:** `release/v1.0.0`  
-**Audience:** age 7+  
-**Current scope:** personal progress game for learning, kindness, nature, focus, and everyday responsibility.
+**Current app version:** 1.0.1 (versionCode 2)  
+**Snapshot:** 2026-12-02  
+**Branch:** `main`
 
-## Product principles
+## Current product
 
-1. Start without an account, phone number, email, password, surname, or real name.
-2. Nickname is optional; use a pseudonym.
-3. Age is selected as a band only: 7–12, 13–17, or 18+. No exact date of birth is collected.
-4. Users under 18 remain local-only. Their app profile and mission progress are not sent to a server.
-5. No GPS, camera, microphone, uploads, chat, advertisements, or behavioural analytics in V1.
-6. Missions require no public proof. Completion is self-reported and XP is clearly labelled as personal progress, not official verification or money.
-7. No fabricated public leaderboard. A server-verified ranking is deferred until moderation and anti-abuse controls exist.
-8. The UI supports Tajik, Russian, and English.
-9. If the public catalogue service is unavailable, the bundled missions keep the game usable offline.
+SHAHRVAND is an Android-first citizen wellbeing and personal-development platform. The current main branch includes:
 
-## V1 features
+- Account registration/login, profile editing, and password change.
+- Tajik/Russian/English interface and theme settings.
+- Dashboard, daily/weekly tasks, learning interests, XP/levels, achievements, and leaderboard.
+- Personal notes, plans, reports, events, and income/expense records.
+- GPS walking/running/cycling tasks with foreground location tracking and server-side evidence verification.
+- Pose-exercise tasks with on-device camera analysis.
+- Learning tasks with foreground-time and quiz evidence.
+- Health Connect READ_STEPS and READ_SLEEP; qualifying automatic Samsung Health sleep records can earn server-authoritative XP.
+- Supabase-backed profiles, personal data, activity sessions, sleep rewards, and public mission catalogue.
+- Public website and multilingual privacy disclosure.
 
-- Three-step-light onboarding: optional nickname, age-band selection, start.
-- Seven short missions in learning, kindness, nature, community, and focus.
-- Each mission may be completed once per local calendar day.
-- Local XP, level, mission count, achievements, and daily progress.
-- Settings for nickname, language, and local data reset.
-- Public roadmap that clearly labels planned features as planned.
-- Supabase-backed public mission catalogue for the 18+ mode only; read-only, no user profile or progress endpoint.
-- Local catalogue fallback for all age groups.
+## Current boundaries
 
-## Backend
+The following are not implemented in main and must not be described as shipped:
 
-The connected Supabase project contains an isolated `public.shahrvand_missions` table. It holds public mission content only. RLS is enabled, and Data API roles receive SELECT only. There are no SHAHRVAND user profiles, user progress rows, auth accounts, proof uploads, or admin review records in V1.
+- iOS application.
+- Tajikistan maps, route planning, or a verified geographic/civic-services data layer.
+- Integrated nutrition diary/catalog.
+- Full community feed, direct messaging, or challenge moderation.
+- Self-service account deletion and deletion of server-side activity/sleep evidence.
+- Verified parent/guardian consent workflow.
+- Automated Compose UI, instrumentation, and accessibility tests.
 
-The connected Supabase project is also used by other Khayom1 applications. SHAHRVAND uses only its prefixed mission table and does not modify their existing functions or migrations.
+Related nutrition/health/UI code exists in open pull requests, but those branches are not part of main until reviewed, integrated, and tested.
 
-## Automated validation
+## Trust and privacy principles
 
-- `gradle :app:testDebugUnitTest`
-- `gradle :app:assembleDebug`
-- `gradle :app:assembleRelease`
-- CI checks the manifest for location, camera, microphone, and location-foreground-service permission declarations.
-- Website deployment validates the landing page and privacy policy exist.
+- Server-side activity and sleep rewards are authoritative; local counters are not proof of verified activity.
+- GPS raw coordinates are processed on-device; the current activity evidence payload sends derived metrics and a route hash.
+- Pose evidence sends derived metrics, not photos or video.
+- Eligible automatic Samsung Health sleep rewards send wake date, start/end timestamps, source package, and manual flag; sleep stages are not sent.
+- Personal notes and finance entries are owner-scoped. Authenticated leaderboard views expose login and aggregate score/rank fields.
+- Health, location, and camera access require user action and relevant Android/Health Connect permission.
+- Never add medical diagnosis, hidden background tracking, or unapproved third-party data sharing.
 
-A successful build is not a substitute for physical-device testing.
+## Publication gates
 
-## Before public distribution
+1. Implement a private, verified account/data deletion process and define retention periods.
+2. Resolve child/guardian consent and applicable local legal/store requirements before offering accounts to minors.
+3. Harden session-token storage and preserve sessions during temporary network outages.
+4. Validate Supabase RLS/RPC privileges against the deployed project and review logs for sensitive-data leakage.
+5. Complete physical Android device testing: auth, Health Connect, GPS foreground lifecycle, pose/camera, battery, and offline/error paths.
+6. Add Compose UI, screen-reader, font-scaling, contrast, and localization tests.
+7. Complete maps/geodata and nutrition only after approved sources, data ownership, and privacy design are established.
+8. Run the final Android CI on the release candidate and sign artifacts with an owner-controlled production key.
+9. Complete Google Play audience, content-rating, and Data safety declarations against the final signed artifact.
+10. Verify the public landing and privacy pages after Pages deployment.
 
-- Run the Android CI and review the uploaded APK artifacts.
-- Install and test on a physical Android 8+ device (onboarding, language switching, day reset, duplicate mission protection, local reset, offline fallback, and 18+ catalogue fetch).
-- Review the public privacy page and complete Google Play Data safety, Target audience, and content rating declarations from the final signed APK.
-- Configure GitHub Pages Source to GitHub Actions and verify the published landing page and privacy policy.
-- Sign the release APK with the owner's private release keystore. V1 CI produces an unsigned release APK; no signing key is committed or generated by CI.
-- Create the GitHub release and attach only the final signed APK, after the signing step is completed.
-
-## Deferred features
-
-Server-side proof review, trusted-admin workflow, cross-device accounts, cloud progress, public leaderboard, GPS activity validation, school/organisation programmes, and aggregate civic-impact reporting are not part of V1. They must not be shown as implemented until built, tested, and reviewed.
+A green CI run is necessary but does not prove physical-device usability, legal compliance, or production readiness.
