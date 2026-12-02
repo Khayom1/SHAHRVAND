@@ -157,15 +157,47 @@
 
 
 
-### [2026-12-02 20:13 Asia/Dushanbe] — chatgpt-shahrvand-evening-2026-12-02 — Evening reliability and CI recovery
+### [2026-12-02 20:40–20:58 Asia/Dushanbe] — chatgpt-shahrvand-evening-2026-12-02 — Auth refresh reliability and Android CI recovery
 
-- **Платформа / иҷрокунанда:** ChatGPT automation runtime бо GitHub integration; як иҷрокунандаи воқеӣ.
-- **Масъулият:** тасдиқи handoff-и субҳ/нисфирӯзӣ; аудит ва барқарорсозии Android CI; ҳамоҳангсозии session refresh; review-и PR ва backlog.
-- **Ҳолат:** IN_PROGRESS
-- **Base:** main @ 11ba4bf23bd1965fe598acd5916e48326e8f624c
-- **Мақсад / меъёрҳои қабул:** refresh-и ҳамзамон набояд refresh-token-ро якчанд бор истеъмол кунад; Android emulator workflow бояд сабаби boot failure-ро ҳал карда, UI smoke test-ро иҷро кунад; ҳама натиҷаҳо аз GitHub тасдиқ шаванд.
-- **Файлҳои мавриди баррасӣ:** app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/test/java/tj/shahrvand/app/AuthSessionFailurePolicyTest.kt; app/src/androidTest/java/tj/shahrvand/app/MainActivityUiTest.kt; .github/workflows/android-ui.yml; docs/TECHNICAL_STATUS.md; supabase/functions/shahrvand-auth/index.ts; issue #15; PR #1 ва #5–#14.
-- **Натиҷаи ибтидоии GitHub:** main @ 11ba4bf23bd1965fe598acd5916e48326e8f624c; protected=false. Android CI exact HEAD ноком шуд, зеро emulator бо -accel off оғоз шуда, Android Emulator мегӯяд hardware accelerator лозим аст ё ANDROID_I_WANT_MY_TCG=yes бояд дода шавад. Build/unit-test қисми пешинаи job муваффақ буд.
-- **Санҷиш:** ҳанӯз идома дорад; натиҷаи ниҳоӣ дар ҳамин сабт нав мешавад.
-- **Commit:** ҳанӯз нест.
-- **Супориши навбатӣ / handoff:** single-flight refresh + regression test татбиқ карда, CI emulator-ро бо TCG-и расман дастгиришуда фаъол кун; exact-head Actions натиҷаро санҷ ва backlog-ро бозбинӣ намо.
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime бо GitHub integration; як иҷрокунандаи воқеӣ, бе subagent-и тасдиқшуда.
+- **Масъулият:** идомаи аудити SHAHRVAND; барқарорсозии Android CI; concurrency, cancellation ва regression coverage барои Supabase auth refresh.
+- **Ҳолат:** COMPLETED — тағйирот ба main commit шуданд. Unit-test/build PASS аст; Compose UI emulator smoke test дар вақти handoff ҳанӯз IN_PROGRESS буд ва бояд аз GitHub тасдиқ шавад.
+- **Base:** main @ 3adddff6446354ee619d1fc513a826eb9ebd9f56.
+- **HEAD дар анҷом:** main @ 5715cd4a5585ca1b313eef59d672c9de0d170b7f.
+- **GitHub permissions:** main protected=false; ruleset-и фаъол ошкор нашуд. Тағйирот мустақиман ба main ворид шуданд; ҳеҷ муҳофизат ё иҷозат bypass нашуд.
+- **GitHub state:** PR #1 ва #5–#14 кушода (11 адад); #2–#4 merged. Ягон PR дар ин run merge ё тағйир дода нашуд. Branch-и нав сохта нашуд.
+
+#### Натиҷаи муҳандисӣ
+
+1. **CI root cause:** run 46912657945 нишон дод, ки emulator бо software TCG boot шуд, аммо Compose UI test дар `:app:processPlayDebugAndroidTestManifest` қатъ гардид: `androidx.compose.ui:ui-test-junit4:` version надошт. Сабаб набудани Compose BOM дар configuration-и `androidTest` буд, на нокомии emulator.
+2. **Dependency fix:** ба `app/build.gradle.kts` Compose BOM барои `androidTestImplementation` илова шуд — [90eee4e](https://github.com/Khayom1/SHAHRVAND/commit/90eee4ed51d8f57c18e0a55482df60b0f612337f).
+3. **Single-flight refresh:** mutex-only serialization ҳангоми хатои refresh метавонист ҳар waiter-ро бо ҳамон refresh token дубора ба сервер фиристад. Coordinator ба `CompletableDeferred` гузаронда шуд, то ҳамаи caller-ҳои ҳамзамон натиҷа ё хатои як кӯшишро муштарак гиранд; caller-и мустақили баъдӣ метавонад retry кунад — [ffb5fda](https://github.com/Khayom1/SHAHRVAND/commit/ffb5fda3d313f3075790488d6eefa334c1568172).
+4. **Cancellation cleanup:** cleanup-и `inFlight` дар `NonCancellable` иҷро мешавад, то cancellation coordinator-ро бо deferred-и кӯҳна қулф накунад; regression test илова шуд — [2485f06](https://github.com/Khayom1/SHAHRVAND/commit/2485f06ba30e43da9c89f5f75fcda244a80049b9).
+5. **Test correction:** санҷиши хатои муштарак ба навъи exception ва message такя мекунад, на object identity, зеро coroutine stack-trace recovery метавонад wrapper/copy диҳад — [5715cd4](https://github.com/Khayom1/SHAHRVAND/commit/5715cd4a5585ca1b313eef59d672c9de0d170b7f).
+
+- **Файлҳои тағйирёфта:** `app/build.gradle.kts`; `app/src/main/java/tj/shahrvand/app/MainActivity.kt`; `app/src/main/java/tj/shahrvand/app/AuthSessionRefreshCoordinator.kt`; `app/src/test/java/tj/shahrvand/app/AuthSessionRefreshCoordinatorTest.kt`.
+- **Санҷишҳои илова/навшуда:** concurrent success shares one refresh and one persistence; concurrent failure is shared instead of retried per waiter; cancellation clears the coordinator for a later retry; valid session skips refresh.
+
+#### CI-и тасдиқшуда
+
+- **PASS, қисман:** [46912657945](https://github.com/Khayom1/SHAHRVAND/actions/runs/46912657945) — unit-test/build қисми step 6 гузашт; тамоми workflow баъдтар дар Compose UI test аз сабаби versionless `ui-test-junit4` FAIL шуд.
+- **CANCELLED:** [46917783119](https://github.com/Khayom1/SHAHRVAND/actions/runs/46917783119) — баъди push-и навбатӣ қатъ шуд.
+- **FAIL, ислоҳ шуд:** [46918258884](https://github.com/Khayom1/SHAHRVAND/actions/runs/46918258884) — 37 test иҷро шуд, 1 assertion-и identity нодуруст буд; ислоҳ дар 5715cd4.
+- **CANCELLED:** [46918855321](https://github.com/Khayom1/SHAHRVAND/actions/runs/46918855321) — баъди test assertion fix қатъ шуд.
+- **IN_PROGRESS дар вақти handoff:** [46918936251](https://github.com/Khayom1/SHAHRVAND/actions/runs/46918936251), exact HEAD = 5715cd4. Permission guard PASS; unit tests ва `:app:assembleDirectOptimized`, `:app:assembleUniversalOptimized`, `:app:bundlePlayRelease` PASS. Compose auth UI emulator smoke test ҳанӯз иҷро мешуд; APK/AAB size ва artifact upload ҳанӯз pending буданд. То анҷоми step 7 тамоми workflow-ро PASS нагӯед.
+- **NOT RUN:** Android Keystore recovery дар дастгоҳи воқеӣ; screen-reader/contrast/font-scaling аудит дар дастгоҳи воқеӣ.
+
+#### Commit accounting — 2026-12-02, Asia/Dushanbe
+
+- **Raw unique main SHAs:** 34.
+- **Validated useful:** 23 — ҳисоби қаблии 20 пас аз санҷиши exact run-и 1b1ad63 ва unit/build validation-и 3adddff ба 21 расид; аз он ду commit-и берун аз scope (`756c628`, `df09d5d`) хориҷ карда шуданд ва се commit-и нави unit/build-tested (`ffb5fda`, `2485f06`, `5715cd4`) validated шуданд; ҳисоб дар натиҷа 23 аст.
+- **Rejected / excluded:** 9 — `3f55107` comment-only; `d7d1b23` ва `6f8b992` сабтҳои нопурраи IN_PROGRESS; `5162e94` ва `df09d5d` кори GitHub Achievements берун аз scope; `f3a8a6d`, `11ba4bf`, `5725a81` handoff/ledger-only; `756c628` coordination-и contribution-graph берун аз scope.
+- **Pending / unverified:** 2 — `ab3f786` UI smoke test ва `90eee4e` Compose test dependency fix то анҷоми step 7.
+- **Remaining:** `max(0, 201 - 23) = 178`.
+- Raw count-и repo ҳамаи contributor-ҳоро дар бар мегирад; онро ба саҳми ҳамин run нисбат надиҳед. Ин run 4 commit ба main гузошт: 3-то unit/build validation гирифтанд, 1-то то UI test pending монд. Ҳадафи 201+ иҷро нашуд; commit-и сохта ё сунъӣ истифода нашуд.
+
+#### Маҳдудият ва handoff
+
+- **Security/privacy blockers:** account deletion/retention ва cascade-и production schema/RLS ҳанӯз тасдиқ нашудаанд; parental/guardian consent барои синни 7–17 ба privacy/legal review ниёз дорад; манбаи иҷозатдодашудаи geodata-и Тоҷикистон дар repo нест.
+- **Product gaps:** iOS source дар repo нест; харитаи Тоҷикистон дар main нест; nutrition PR-ҳо ба main ворид нашудаанд; MainActivity ҳанӯз калон аст; accessibility coverage ҳоло танҳо smoke test-и auth аст.
+- **Навбати оянда:** (1) run 46918936251-ро аз GitHub то анҷом тасдиқ кун; (2) агар step 7 PASS шавад, `90eee4e` ва `ab3f786`-ро ба validated илова карда, ҳисобро нав кун; агар FAIL шавад, logs-ро хонда сабаби дақиқро ислоҳ кун; (3) APK/AAB artifacts ва size-ро санҷ; (4) Keystore recovery/device test; (5) synchronous token persistence-ро аз main thread берун барор; (6) account deletion/retention танҳо баъди schema/RLS proof; (7) guardian consent/legal review; (8) geodata licensing ва PR #6/#8/#10/#14-ро dependency-aware аудит кун; (9) барои docs-only commits CI trigger-ро бо paths-filter беҳтар кун, вале required checks-ро ҳеҷ гоҳ bypass накун.
