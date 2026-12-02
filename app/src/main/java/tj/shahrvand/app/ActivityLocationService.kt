@@ -28,6 +28,13 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+internal object ActivityTrackingServiceRules {
+    fun shouldStart(hasFineLocationPermission: Boolean, hasExplicitStartIntent: Boolean): Boolean =
+        hasFineLocationPermission && hasExplicitStartIntent
+
+    fun shouldRestartAfterProcessDeath(): Boolean = false
+}
+
 data class GpsTrackingMetrics(
     val distanceM: Int = 0,
     val samples: Int = 0,
@@ -107,15 +114,32 @@ class ActivityLocationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val hasFineLocationPermission =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        if (!ActivityTrackingServiceRules.shouldStart(hasFineLocationPermission, intent != null)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
         createNotificationChannel()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: SecurityException) {
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         startTracking()
-        return START_STICKY
+        return if (ActivityTrackingServiceRules.shouldRestartAfterProcessDeath()) {
+            START_STICKY
+        } else {
+            START_NOT_STICKY
+        }
     }
 
     private fun startTracking() {
