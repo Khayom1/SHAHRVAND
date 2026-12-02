@@ -670,6 +670,7 @@ private fun ShahrvandApp() {
             },
             onSignOut = {
                 runCatching { tokenStorage.clear() }
+                authErrorMessage = ""
                 prefs.edit()
                     .putBoolean("auth_signed_in", false)
                     .remove("access_token")
@@ -1505,7 +1506,7 @@ private fun AuthScreen(
                     supportingText = if (isRegister) ({ Text(tr(language, "4–24 аломат; a–z, 0–9, нуқта, _ ё -", "4–24 символа; a–z, 0–9, точка, _ или -", "4–24 characters; a–z, 0–9, dot, _ or -")) }) else null)
                 OutlinedTextField(password, { password = it; errorText = "" }, Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), label = { Text(tr(language, "Парол", "Пароль", "Password")) })
-                val visibleError = externalError.ifBlank { errorText }
+                val visibleError = errorText.ifBlank { externalError }
                 if (visibleError.isNotBlank()) {
                     Text(visibleError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 17.sp)
                 }

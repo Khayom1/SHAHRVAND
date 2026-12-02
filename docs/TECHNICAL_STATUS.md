@@ -91,7 +91,7 @@ As of this snapshot, PRs #1 and #5–#14 remain open/unmerged. PRs #2–#4 are m
 
 - Implement account deletion, retention, and export controls with server-side auditability.
 - Add a parent/guardian consent and child-safety model before onboarding minors.
-- Validate Android Keystore migration and recovery on physical devices; add UI/accessibility/instrumentation coverage.
+- Validate Android Keystore migration and recovery on physical devices.
 - Add UI/accessibility/instrumentation coverage.
 - Integrate nutrition and health PR work only after diff review, conflict resolution, and CI.
 - Design a verified Tajikistan maps/geodata module with an approved data source.

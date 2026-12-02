@@ -35,6 +35,10 @@
 9. Ҳамаи агентҳо бояд иҷозатҳои GitHub ва branch protection-ро риоя кунанд. Ҳеҷ муҳофизатро давр назанед ва force-push/history rewrite накунед.
 10. Ҳадафи корбар — кори мустақим дар main аст, аммо танҳо вақте ки иҷозат ва муҳофизатҳои GitHub онро иҷозат медиҳанд. Агар write ба main манъ бошад, онро bypass накунед; blocker-ро сабт кунед.
 
+## Афзалияти ҳуҷҷатҳои тахассусӣ
+
+Ин ҳуҷҷати умумӣ ва дастури асосии лоиҳа рисолати SHAHRVAND-ро муайян мекунанд. Ҳуҷҷати махсуси як агент метавонад танҳо ҷараёни маҳдуди кори ҳамон агентро шарҳ диҳад; он набояд ҳадафи умумии маҳсулот, афзалиятҳои корбар ё қоидаҳои амнияту махфияти repository-ро иваз кунад.
+
 ## Сабтҳои фаъолият
 
 Барои ҳар сабт қолаби зеринро истифода баред ва сабтҳои кӯҳнаро нигоҳ доред.
@@ -96,16 +100,21 @@
 - **Супориши навбатӣ / handoff:** агенти навбатӣ аввал HEAD ва CI-и ҳар PR-ро нав кунад; PR-и нокомро ислоҳ кунад; merge танҳо баъди санҷиши пурра ва риояи privacy/release rules.
 
 
-### [2026-12-02 09:04 Asia/Dushanbe] — [Agent ID: unknown] — Morning continuation: secure session storage review
+### [2026-12-02 09:04 Asia/Dushanbe] — [Agent ID: unknown] — Morning continuation: secure auth session hardening
 
 - **Платформа / иҷрокунанда:** ChatGPT automation runtime; connected GitHub integration.
-- **Масъулият:** security/privacy review-и session-token persistence ва таҳлили роҳи migration ба Android Keystore.
-- **Ҳолат:** IN_PROGRESS
+- **Масъулият:** security/privacy review ва татбиқи encrypted auth-session persistence, migration, refresh-error handling ва regression guards.
+- **Ҳолат:** COMPLETED
 - **Base:** main @ df09d5db6af90c7fbad567f96b8747e7d3f0d925
-- **Мақсад / меъёрҳои қабул:** токенҳои access/refresh дар plaintext SharedPreferences намонанд; migration бе гум кардани сессия анҷом шавад; session expiry ва transient refresh behavior нигоҳ дошта шаванд; regression tests илова ва Android CI-и exact HEAD PASS шавад.
-- **Файлҳо / модулҳои баррасишуда:** app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/main/AndroidManifest.xml; app/build.gradle.kts; app/src/test/java/tj/shahrvand/app/AuthSessionFailurePolicyTest.kt; .github/workflows/android-ui.yml.
-- **Натиҷаи воқеӣ то ин марҳила:** main HEAD, issue #15, PR-ҳо, branch-ҳо ва CI аз нав хонда шуданд. Ҳоло plaintext access_token ва refresh_token дар prefs-и shahrvand_v1 навишта мешаванд. Тағйирот ҳанӯз иҷро нашудааст.
-- **Commit:** NOT COMMITTED
-- **Санҷиш:** NOT RUN — танҳо discovery/review.
-- **Монеаҳо / вобастагӣ:** Android Keystore дар unit-test JVM дастрас нест; криптографияи умумиро бояд бо AES/GCM software-key unit tests санҷид ва Keystore integration-ро бо build/static checks маҳдудона тасдиқ кард.
-- **Супориши навбатӣ / handoff:** тарҳи encrypted token storage + one-time legacy migration-ро ба MainActivity пайваст кун; пас unit tests, diff review ва GitHub Actions-ро санҷ.
+- **Натиҷаи воқеӣ:**
+  - AuthTokenStorage.kt AES/GCM бо IV-и тасодуфӣ ва purpose-bound AAD истифода мебарад; калиди AES дар Android Keystore нигоҳ дошта мешавад.
+  - Access/refresh token-ҳои legacy аз shahrvand_v1 танҳо баъди commit-и муваффақи ciphertext ба storage-и ҳифзшуда пок карда мешаванд. Агар encryption/migration ноком шавад, app ба plaintext fallback намегузарад.
+  - MainActivity login, refresh ва sign-out-ро ба AuthTokenStorage пайваст кард; хатои нигоҳдории session дар экрани воридшавӣ нишон дода мешавад.
+  - AuthErrorCodeParser ҳоло structured non-numeric code-ро аз error-и умумӣ авлотар мегирад; regression test илова шуд.
+  - Android CI guard-ҳо allowBackup=false, usesCleartextTraffic=false ва набудани raw token writes дар MainActivity-ро месанҷанд.
+  - Architecture, technical status, privacy policy ва privacy page бо рафтори нав мувофиқ карда шуданд.
+- **Файлҳо / модулҳо:** app/src/main/java/tj/shahrvand/app/AuthTokenStorage.kt; app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/test/java/tj/shahrvand/app/AuthTokenStorageTest.kt; app/src/test/java/tj/shahrvand/app/AuthErrorCodeParserTest.kt; .github/workflows/android-ui.yml; docs/ARCHITECTURE.md; docs/TECHNICAL_STATUS.md; docs/PRIVACY_POLICY.md; site/privacy/index.html.
+- **Commit-ҳои асосӣ:** [e03033d](https://github.com/Khayom1/SHAHRVAND/commit/e03033dbf48647751298be5dfb4ed3a5a1d365a5); [34815d9](https://github.com/Khayom1/SHAHRVAND/commit/34815d920bf7ca72a74df46863aad75d10baa56b); [852a3af](https://github.com/Khayom1/SHAHRVAND/commit/852a3af92527681907922208bd519da0e6651c52).
+- **Санҷиш:** PASS — Android CI [46807748594](https://github.com/Khayom1/SHAHRVAND/actions/runs/46807748594) барои token storage, unit tests ва APK/AAB; PASS — Android CI [46808645061](https://github.com/Khayom1/SHAHRVAND/actions/runs/46808645061) барои parser/migration regression tests, security guards, optimized ARM64 APK, universal APK ва Play AAB; PASS — Pages deployment [46808645059](https://github.com/Khayom1/SHAHRVAND/actions/runs/46808645059). Санҷиши Android Keystore дар дастгоҳи воқеӣ NOT RUN.
+- **Монеаҳо / вобастагӣ:** runtime дастгоҳи воқеии Android надорад; account deletion/retention ва parental-consent ҳанӯз дар маҳсулот татбиқ нашудаанд; манбаи иҷозатдодашудаи геододаҳои Тоҷикистон муайян нашудааст.
+- **Супориши навбатӣ / handoff:** дар дастгоҳи воқеӣ migration ва recovery-и Android Keystore-ро санҷ; account deletion/retention ва parental-consent-ро бо backend-и тасдиқшуда тарҳрезӣ кун; Compose UI/accessibility tests илова кун; барои харитаи Тоҷикистон манбаи геододаҳои иҷозатдодашударо муайян кун.
