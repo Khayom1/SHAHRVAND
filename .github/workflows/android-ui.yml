@@ -48,6 +48,15 @@ jobs:
           ! grep -E 'putString\("(access_token|refresh_token)"' app/src/main/java/tj/shahrvand/app/MainActivity.kt
       - name: Run unit tests and assemble optimized ARM64 APK and Play App Bundle
         run: gradle :app:testPlayDebugUnitTest :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease
+      - name: Run Compose auth accessibility smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle :app:connectedPlayDebugAndroidTest
       - name: Report optimized APK size
         run: |
           echo "### Optimized ARM64 APK" >> "$GITHUB_STEP_SUMMARY"

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalDensity
@@ -167,26 +170,36 @@ private fun ShahrvandApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE) }
     val tokenStorage = remember(context, prefs) { AuthTokenStorage(context, prefs) }
-    val initialTokenLoad = remember(tokenStorage) { runCatching { tokenStorage.load() } }
-    val initialTokens = initialTokenLoad.getOrNull()
 
     var language by remember { mutableStateOf(prefs.getString("language", "tg") ?: "tg") }
     var ageBand by remember { mutableStateOf(prefs.getString("age_band", null)) }
-    var accessToken by remember { mutableStateOf(initialTokens?.accessToken.orEmpty()) }
-    var refreshToken by remember { mutableStateOf(initialTokens?.refreshToken.orEmpty()) }
-    var expiresAt by remember { mutableLongStateOf(initialTokens?.expiresAt ?: 0L) }
-    var isAuthenticated by remember {
-        mutableStateOf(prefs.getBoolean("auth_signed_in", false) && accessToken.isNotBlank() && refreshToken.isNotBlank())
-    }
-    var authErrorMessage by remember {
-        mutableStateOf(
-            if (initialTokenLoad.isFailure) tr(
+    var accessToken by remember { mutableStateOf("") }
+    var refreshToken by remember { mutableStateOf("") }
+    var expiresAt by remember { mutableLongStateOf(0L) }
+    var isAuthenticated by remember { mutableStateOf(false) }
+    var tokenStorageReady by remember { mutableStateOf(false) }
+    var authErrorMessage by remember { mutableStateOf("") }
+
+    // Android Keystore access and encrypted preference I/O must not block first composition.
+    LaunchedEffect(tokenStorage) {
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { tokenStorage.load() }
+        }
+        val tokens = result.getOrNull()
+        accessToken = tokens?.accessToken.orEmpty()
+        refreshToken = tokens?.refreshToken.orEmpty()
+        expiresAt = tokens?.expiresAt ?: 0L
+        isAuthenticated = prefs.getBoolean("auth_signed_in", false) &&
+            accessToken.isNotBlank() && refreshToken.isNotBlank()
+        if (result.isFailure) {
+            authErrorMessage = tr(
                 language,
                 "Сессияи ҳифзшударо кушода натавонистем. Лутфан дубора ворид шавед.",
                 "Не удалось открыть защищённую сессию. Войдите снова.",
                 "The protected session could not be opened. Please sign in again."
-            ) else ""
-        )
+            )
+        }
+        tokenStorageReady = true
     }
     var authRetryCount by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -385,6 +398,16 @@ private fun ShahrvandApp() {
             .putStringSet("completed_today", completedToday.toSet())
             .putString("progress_day", today)
             .apply()
+    }
+
+    if (!tokenStorageReady) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Page),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
     if (!isAuthenticated) {
@@ -1486,10 +1509,23 @@ private fun AuthScreen(
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text(tr(language, "Ҳисоби ШАҲРВАНД", "Аккаунт SHAHRVAND", "SHAHRVAND account"), color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 Text(tr(language, "Барои нигоҳ доштани профил ва ворид шудан аз дастгоҳҳои дигар.", "Создай аккаунт, чтобы сохранить профиль и входить с других устройств.", "Create an account to keep your profile and sign in on other devices."), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Page).padding(4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Page)
+                        .padding(4.dp).selectableGroup()
+                ) {
                     listOf(true, false).forEach { register ->
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (isRegister == register) Navy else Color.Transparent)
-                            .clickable(enabled = !loading) { isRegister = register; errorText = "" }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (isRegister == register) Navy else Color.Transparent)
+                                .selectable(
+                                    selected = isRegister == register,
+                                    enabled = !loading,
+                                    role = Role.Tab
+                                ) { isRegister = register; errorText = "" }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(if (register) tr(language, "Регистрация", "Регистрация", "Sign up") else tr(language, "Вход", "Вход", "Sign in"),
                                 color = if (isRegister == register) Color.White else Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
