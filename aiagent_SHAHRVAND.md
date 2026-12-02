@@ -118,3 +118,18 @@
 - **Санҷиш:** PASS — Android CI [46807748594](https://github.com/Khayom1/SHAHRVAND/actions/runs/46807748594) барои token storage, unit tests ва APK/AAB; PASS — Android CI [46808645061](https://github.com/Khayom1/SHAHRVAND/actions/runs/46808645061) барои parser/migration regression tests, security guards, optimized ARM64 APK, universal APK ва Play AAB; PASS — Pages deployment [46808645059](https://github.com/Khayom1/SHAHRVAND/actions/runs/46808645059). Санҷиши Android Keystore дар дастгоҳи воқеӣ NOT RUN.
 - **Монеаҳо / вобастагӣ:** runtime дастгоҳи воқеии Android надорад; account deletion/retention ва parental-consent ҳанӯз дар маҳсулот татбиқ нашудаанд; манбаи иҷозатдодашудаи геододаҳои Тоҷикистон муайян нашудааст.
 - **Супориши навбатӣ / handoff:** дар дастгоҳи воқеӣ migration ва recovery-и Android Keystore-ро санҷ; account deletion/retention ва parental-consent-ро бо backend-и тасдиқшуда тарҳрезӣ кун; Compose UI/accessibility tests илова кун; барои харитаи Тоҷикистон манбаи геододаҳои иҷозатдодашударо муайян кун.
+
+
+### [2026-12-02 13:35 Asia/Dushanbe] — chatgpt-shahrvand-midday-2026-12-02 — Midday security and product reliability review
+
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime; як иҷрокунандаи воқеӣ, бе subagent.
+- **Масъулият:** санҷиши handoff-и субҳ, auth/session reliability, backend account-deletion feasibility, PR/CI reconciliation ва regression hardening.
+- **Ҳолат:** IN_PROGRESS
+- **Base:** main @ 53b074b3073dde6dff906c78683ae2586a16b6b9.
+- **Мақсад / меъёрҳои қабул:** ҳифзи session ҳангоми хатои муваққатӣ; танҳо далели воқеии credential-и бекоршударо сабаби пок кардани session ҳисоб кардан; regression tests ва CI-и exact HEAD.
+- **Файлҳо / модулҳои баррасишуда:** MainActivity.kt; SupabaseAuthRepository.kt; AuthTokenStorage.kt; AuthSessionFailurePolicyTest.kt; AuthTokenStorageTest.kt; AuthErrorCodeParserTest.kt; supabase/functions/shahrvand-auth/index.ts; Supabase migrations; .github/workflows/android-ui.yml; PR #1 ва #5–#14; issue #15.
+- **Натиҷаи воқеӣ то ин лаҳза:** handoff-и охирини субҳ ва main HEAD 53b074b тасдиқ шуданд; Android CI run 46809494908 барои exact HEAD PASS аст. Policy-и ҳозира ҳар HTTP 401-ро session-terminal мешуморад; ин метавонад ҳангоми API-key/configuration error session-и корбарро нолозим пок кунад. Тағйир ҳанӯз иҷро нашудааст.
+- **Commit:** NOT COMMITTED.
+- **Санҷиш:** PASS — GitHub Actions run 46809494908; дигар regression validation баъд аз тағйир иҷро мешавад.
+- **Монеаҳо / вобастагӣ:** барои account deletion schema-и пурраи production ва татбиқи migration-ҳо аз runtime дастрас нест; iOS, device-level Keystore test ва харитаи тасдиқшудаи Тоҷикистон ҳанӯз далели дастрас надоранд.
+- **Супориши навбатӣ / handoff:** policy-и refresh failure-ро танг кун, тестҳои 401/400/429/503/network-ро нав кун, exact-head CI-ро санҷ ва пас аз он ба reliability/accessibility backlog гузар.
