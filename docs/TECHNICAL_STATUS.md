@@ -1,6 +1,6 @@
 # SHAHRVAND — Technical Status
 
-**Snapshot:** 2026-12-02  
+**Snapshot:** 2026-12-02 14:01 Asia/Dushanbe  
 **Branch:** `main`  
 **App version:** 1.0.1 (versionCode 2)
 
@@ -25,7 +25,7 @@
 - In-app chat/community feeds and full local challenge moderation.
 - Self-service account deletion or server-side activity/sleep evidence deletion.
 - Verified parental/guardian consent workflow.
-- Automated UI/instrumentation/accessibility test suite.
+- Full UI/instrumentation/accessibility regression suite; one Compose auth-screen smoke test now exists, but coverage remains limited.
 
 Nutrition and expanded health/UI work exists in open, unmerged pull requests; it must not be treated as released main-branch functionality until integrated and verified.
 
@@ -60,14 +60,23 @@ The Android workflow runs:
 - `:app:assembleDirectOptimized`.
 - `:app:assembleUniversalOptimized`.
 - `:app:bundlePlayRelease`.
+- `:app:connectedPlayDebugAndroidTest` on an Android emulator.
 
 Current unit-test files:
 - `ProgressRulesTest.kt`
 - `SleepRulesTest.kt`
 - `InterestSelectionRulesTest.kt`
 - `ActivityTrackingServiceRulesTest.kt`
+- `AuthTokenStorageTest.kt`
+- `AuthErrorCodeParserTest.kt`
+- `AuthSessionFailurePolicyTest.kt`
 
-No UI/instrumentation or automated accessibility tests were found in the current test tree. Physical-device testing remains necessary for Health Connect permissions, foreground GPS behavior, camera pose processing, battery usage, and font scaling/screen-reader behavior.
+Current Compose instrumentation coverage:
+- `MainActivityUiTest.kt` checks auth-mode tab selection semantics and verifies that registration-only fields disappear when switching to sign-in.
+
+This is an initial smoke test, not a complete accessibility suite: Tajik/Russian/English coverage, screen-reader traversal, contrast, font scaling, small-screen layouts, and the remaining user journeys still need dedicated tests. Physical-device testing remains necessary for Health Connect permissions, foreground GPS behavior, camera pose processing, battery usage, and Android Keystore migration/recovery.
+
+The last confirmed Android CI run `46809494908` passed on commit `53b074b`, before the later refresh-policy and Compose UI-test commits. GitHub status checks for the current main HEAD `ab3f786` were empty at this snapshot; exact-HEAD CI is therefore NOT VERIFIED and must not be reported as passing.
 
 The public website is deployed by the single maintained `web-preview.yml` workflow. The duplicate `static.yml` and `jekyll-gh-pages.yml` workflows have been removed to avoid competing deployments.
 
@@ -78,7 +87,7 @@ The public website is deployed by the single maintained `web-preview.yml` workfl
 3. **Session-token storage:** access/refresh tokens are now encrypted at rest with AES/GCM; the key is managed by Android Keystore. One-time migration removes legacy plaintext SharedPreferences values only after encrypted persistence succeeds. Physical-device migration/recovery testing remains a release gate.
 4. **Transient authentication failures:** fixed on main — network/5xx/429 and other non-terminal refresh errors preserve the session and offer retry; terminal invalid refresh credentials clear it. Structured error-code precedence is covered by unit tests.
 5. **Privacy assurance:** validate Supabase RLS and RPC privileges against the deployed project, not only migration files; review logs for accidental personal-data leakage.
-6. **Accessibility and localization:** add Compose UI tests for Tajik/Russian/English, screen readers, contrast, font scaling, and narrow/large screens.
+6. **Accessibility and localization:** expand the initial auth-tab smoke test into Tajik/Russian/English screen-reader, contrast, font-scaling, and narrow/large-screen coverage.
 7. **Performance:** GPS route hashing is now deferred until activity submission and computed once from the bounded route snapshot; continue profiling long sessions for memory and battery usage.
 8. **Maintainability:** split the large MainActivity orchestration into feature-level state holders and navigation boundaries.
 9. **Release signing/device QA:** test on real Android devices and sign with an owner-controlled production keystore before Play submission.
@@ -92,6 +101,6 @@ As of this snapshot, PRs #1 and #5–#14 remain open/unmerged. PRs #2–#4 are m
 - Implement account deletion, retention, and export controls with server-side auditability.
 - Add a parent/guardian consent and child-safety model before onboarding minors.
 - Validate Android Keystore migration and recovery on physical devices.
-- Add UI/accessibility/instrumentation coverage.
+- Expand the initial Compose auth smoke test into full UI/accessibility/instrumentation coverage.
 - Integrate nutrition and health PR work only after diff review, conflict resolution, and CI.
 - Design a verified Tajikistan maps/geodata module with an approved data source.
