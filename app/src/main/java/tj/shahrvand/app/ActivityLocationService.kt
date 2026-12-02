@@ -35,6 +35,15 @@ internal object ActivityTrackingServiceRules {
     fun shouldRestartAfterProcessDeath(): Boolean = false
 }
 
+internal object ActivityRouteHash {
+    fun sha256(route: String): String {
+        if (route.isBlank()) return ""
+        return MessageDigest.getInstance("SHA-256")
+            .digest(route.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+}
+
 data class GpsTrackingMetrics(
     val distanceM: Int = 0,
     val samples: Int = 0,
@@ -86,16 +95,17 @@ object GpsTrackingStore {
         accuracySum += location.accuracy.toDouble()
         routePoints.append(String.format(Locale.US, "%.6f,%.6f,%d|", location.latitude, location.longitude, location.time))
         if (routePoints.length > 180_000) routePoints.delete(0, routePoints.length / 2)
-        val hash = MessageDigest.getInstance("SHA-256").digest(routePoints.toString().toByteArray())
-            .joinToString("") { "%02x".format(it) }
         _metrics.value = GpsTrackingMetrics(
             distanceM = distance.roundToInt(),
             samples = sampleCount,
             averageAccuracyM = accuracySum / sampleCount,
             maxSpeedKmh = maxSpeed,
-            stepCount = if (firstStepCount < 0f || currentStepCount < 0f) 0 else (currentStepCount - firstStepCount).roundToInt().coerceAtLeast(0),
-            routeHash = hash
+            stepCount = if (firstStepCount < 0f || currentStepCount < 0f) 0 else (currentStepCount - firstStepCount).roundToInt().coerceAtLeast(0)
         )
+    }
+
+    fun snapshotForSubmission(): GpsTrackingMetrics = synchronized(lock) {
+        _metrics.value.copy(routeHash = ActivityRouteHash.sha256(routePoints.toString()))
     }
 
     fun addStepCount(value: Float) = synchronized(lock) {

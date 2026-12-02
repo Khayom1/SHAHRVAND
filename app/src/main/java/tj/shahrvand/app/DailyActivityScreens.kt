@@ -979,8 +979,13 @@ private fun ActivitySessionDialog(
                         val evidence=JSONObject()
                         if(gps) {
                             val healthSteps = if (task.type=="gps_walk" || task.type=="gps_run") readHealthSteps(context,session.startedAt) else 0L
-                            evidence.put("distance_m",distance).put("gps_samples",gpsSamples).put("avg_accuracy_m",avgAccuracy)
-                                .put("max_speed_kmh",maxSpeed).put("step_count",max(steps,healthSteps.toInt())).put("route_hash",gpsMetrics.routeHash)
+                            val finalGpsMetrics = GpsTrackingStore.snapshotForSubmission()
+                            evidence.put("distance_m",finalGpsMetrics.distanceM)
+                                .put("gps_samples",finalGpsMetrics.samples)
+                                .put("avg_accuracy_m",finalGpsMetrics.averageAccuracyM)
+                                .put("max_speed_kmh",finalGpsMetrics.maxSpeedKmh)
+                                .put("step_count",max(finalGpsMetrics.stepCount,healthSteps.toInt()))
+                                .put("route_hash",finalGpsMetrics.routeHash)
                         } else if(pose) {
                             evidence.put("valid_reps",poseMetrics.reps).put("camera_frames",poseMetrics.frames)
                                 .put("pose_visible_ratio",poseMetrics.visibleRatio).put("pose_confidence",poseMetrics.confidence)
