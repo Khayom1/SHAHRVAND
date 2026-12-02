@@ -94,3 +94,18 @@
 - **Санҷиш:** NOT RUN — танҳо аудит ва ҳуҷҷатгузорӣ; коди барнома тағйир наёфт.
 - **Монеаҳо / вобастагӣ:** exact-head Android CI, санҷиши migration-и Supabase ва санҷиши дастгоҳи воқеӣ барои қисмҳои вобаста ба Health Connect/foreground service.
 - **Супориши навбатӣ / handoff:** агенти навбатӣ аввал HEAD ва CI-и ҳар PR-ро нав кунад; PR-и нокомро ислоҳ кунад; merge танҳо баъди санҷиши пурра ва риояи privacy/release rules.
+
+
+### [2026-12-02 09:04 Asia/Dushanbe] — [Agent ID: unknown] — Morning continuation: secure session storage review
+
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime; connected GitHub integration.
+- **Масъулият:** security/privacy review-и session-token persistence ва таҳлили роҳи migration ба Android Keystore.
+- **Ҳолат:** IN_PROGRESS
+- **Base:** main @ df09d5db6af90c7fbad567f96b8747e7d3f0d925
+- **Мақсад / меъёрҳои қабул:** токенҳои access/refresh дар plaintext SharedPreferences намонанд; migration бе гум кардани сессия анҷом шавад; session expiry ва transient refresh behavior нигоҳ дошта шаванд; regression tests илова ва Android CI-и exact HEAD PASS шавад.
+- **Файлҳо / модулҳои баррасишуда:** app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/main/AndroidManifest.xml; app/build.gradle.kts; app/src/test/java/tj/shahrvand/app/AuthSessionFailurePolicyTest.kt; .github/workflows/android-ui.yml.
+- **Натиҷаи воқеӣ то ин марҳила:** main HEAD, issue #15, PR-ҳо, branch-ҳо ва CI аз нав хонда шуданд. Ҳоло plaintext access_token ва refresh_token дар prefs-и shahrvand_v1 навишта мешаванд. Тағйирот ҳанӯз иҷро нашудааст.
+- **Commit:** NOT COMMITTED
+- **Санҷиш:** NOT RUN — танҳо discovery/review.
+- **Монеаҳо / вобастагӣ:** Android Keystore дар unit-test JVM дастрас нест; криптографияи умумиро бояд бо AES/GCM software-key unit tests санҷид ва Keystore integration-ро бо build/static checks маҳдудона тасдиқ кард.
+- **Супориши навбатӣ / handoff:** тарҳи encrypted token storage + one-time legacy migration-ро ба MainActivity пайваст кун; пас unit tests, diff review ва GitHub Actions-ро санҷ.
