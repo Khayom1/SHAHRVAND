@@ -1,33 +1,56 @@
 package tj.shahrvand.app
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Serializes refresh-token rotation and re-checks expiry after acquiring the lock.
+ * Shares one refresh attempt (including its failure) among concurrent callers.
  *
- * Multiple UI effects can request an access token at the same time (for example,
- * when the selected tab changes). Only the first caller should consume the
- * rotating refresh token; the remaining callers observe the persisted new session.
+ * A mutex-only implementation retries immediately for every waiter when the first
+ * refresh fails. With rotating refresh tokens, a response lost after server-side
+ * rotation could make those retries consume the same stale token. Waiters now
+ * observe the same deferred result; a later, independent call may retry.
  */
-internal class AuthSessionRefreshCoordinator {
+internal class AuthSessionRefreshCoordinator<T : Any> {
     private val mutex = Mutex()
+    private var inFlight: CompletableDeferred<T>? = null
 
-    suspend fun <T : Any> refreshIfNeeded(
+    suspend fun refreshIfNeeded(
         shouldRefresh: () -> Boolean,
         refresh: suspend () -> T,
         persist: suspend (T) -> Unit
     ): T? {
         if (!shouldRefresh()) return null
 
-        return mutex.withLock {
+        val (attempt, isOwner) = mutex.withLock {
             if (!shouldRefresh()) {
-                null
+                return null
+            }
+
+            val current = inFlight
+            if (current != null) {
+                current to false
             } else {
-                val refreshed = refresh()
-                persist(refreshed)
-                refreshed
+                CompletableDeferred<T>().also { inFlight = it } to true
             }
         }
+
+        if (isOwner) {
+            try {
+                val refreshed = refresh()
+                persist(refreshed)
+                attempt.complete(refreshed)
+            } catch (error: Throwable) {
+                attempt.completeExceptionally(error)
+                throw error
+            } finally {
+                mutex.withLock {
+                    if (inFlight === attempt) inFlight = null
+                }
+            }
+        }
+
+        return attempt.await()
     }
 }

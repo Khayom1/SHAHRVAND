@@ -1,5 +1,6 @@
 package tj.shahrvand.app
 
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -8,15 +9,17 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuthSessionRefreshCoordinatorTest {
     @Test
-    fun concurrentExpiredRequestsRotateAndPersistTheRefreshTokenOnlyOnce() = runBlocking {
-        val coordinator = AuthSessionRefreshCoordinator()
+    fun concurrentExpiredRequestsShareOneSuccessfulRefreshAndPersistence() = runBlocking {
+        val coordinator = AuthSessionRefreshCoordinator<String>()
         var refreshRequired = true
         var refreshCalls = 0
-        var persistedToken: String? = null
+        var persistCalls = 0
+        val persistedToken = CompletableDeferred<String>()
         val refreshStarted = CompletableDeferred<Unit>()
         val finishRefresh = CompletableDeferred<Unit>()
 
@@ -31,7 +34,8 @@ class AuthSessionRefreshCoordinatorTest {
                         "rotated-access-token"
                     },
                     persist = { token ->
-                        persistedToken = token
+                        persistCalls += 1
+                        persistedToken.complete(token)
                         refreshRequired = false
                     }
                 )
@@ -43,14 +47,50 @@ class AuthSessionRefreshCoordinatorTest {
         val results = requests.awaitAll()
 
         assertEquals(1, refreshCalls)
-        assertEquals(1, results.count { it == "rotated-access-token" })
-        assertEquals("rotated-access-token", persistedToken)
+        assertEquals(1, persistCalls)
+        assertEquals(listOf("rotated-access-token", "rotated-access-token", "rotated-access-token"), results)
+        assertEquals("rotated-access-token", persistedToken.await())
         assertFalse(refreshRequired)
     }
 
     @Test
+    fun concurrentFailedRefreshIsSharedInsteadOfRetriedByEveryWaiter() = runBlocking {
+        val coordinator = AuthSessionRefreshCoordinator<String>()
+        var refreshCalls = 0
+        var persistCalls = 0
+        val refreshStarted = CompletableDeferred<Unit>()
+        val finishRefresh = CompletableDeferred<Unit>()
+        val expectedFailure = IOException("temporary network failure")
+
+        val requests = List(3) {
+            async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching {
+                    coordinator.refreshIfNeeded(
+                        shouldRefresh = { true },
+                        refresh = {
+                            refreshCalls += 1
+                            refreshStarted.complete(Unit)
+                            finishRefresh.await()
+                            throw expectedFailure
+                        },
+                        persist = { persistCalls += 1 }
+                    )
+                }
+            }
+        }
+
+        refreshStarted.await()
+        finishRefresh.complete(Unit)
+        val results = requests.awaitAll()
+
+        assertEquals(1, refreshCalls)
+        assertEquals(0, persistCalls)
+        assertTrue(results.all { it.exceptionOrNull() === expectedFailure })
+    }
+
+    @Test
     fun validSessionSkipsRefreshAndPersistence() = runBlocking {
-        val coordinator = AuthSessionRefreshCoordinator()
+        val coordinator = AuthSessionRefreshCoordinator<String>()
         var refreshCalls = 0
         var persistCalls = 0
 
