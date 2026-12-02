@@ -53,6 +53,17 @@ internal class AuthHttpException(
 
 internal class MissingAuthSessionException(message: String) : IllegalStateException(message)
 
+internal object AuthErrorCodeParser {
+    fun from(errorCode: String?, error: String?, code: String?): String =
+        errorCode.present()
+            ?: error.present()
+            ?: code.present()?.takeIf { it.toIntOrNull() == null }
+            .orEmpty()
+
+    private fun String?.present(): String? =
+        this?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+}
+
 internal object AuthSessionFailurePolicy {
     private val terminalRefreshErrors = setOf(
         "invalid_grant",
@@ -315,13 +326,11 @@ object SupabaseAuthRepository {
             val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val errorBody = runCatching { JSONObject(response) }.getOrNull()
-                val errorCode = errorBody?.optString("error_code")
-                    ?.takeIf { it.isNotBlank() && it != "null" }
-                    ?: errorBody?.optString("error")
-                        ?.takeIf { it.isNotBlank() && it != "null" }
-                    ?: errorBody?.optString("code")
-                        ?.takeIf { it.isNotBlank() && it != "null" && it.toIntOrNull() == null }
-                    .orEmpty()
+                val errorCode = AuthErrorCodeParser.from(
+                    errorBody?.optString("error_code"),
+                    errorBody?.optString("error"),
+                    errorBody?.optString("code")
+                )
                 val message = errorBody?.optString("msg")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("error_description")?.takeIf { it.isNotBlank() }
