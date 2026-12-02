@@ -75,9 +75,8 @@ internal object AuthSessionFailurePolicy {
     fun shouldClearSession(error: Throwable): Boolean = when (error) {
         is MissingAuthSessionException -> true
         is AuthHttpException -> {
-            error.statusCode == 401 ||
-                (error.statusCode == 400 &&
-                    error.errorCode.trim().lowercase(java.util.Locale.ROOT) in terminalRefreshErrors)
+            error.statusCode in setOf(400, 401) &&
+                error.errorCode.trim().lowercase(java.util.Locale.ROOT) in terminalRefreshErrors
         }
         else -> false
     }
