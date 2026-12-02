@@ -315,10 +315,13 @@ object SupabaseAuthRepository {
             val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val errorBody = runCatching { JSONObject(response) }.getOrNull()
-                val errorCode = listOf("error", "code", "error_code")
-                    .firstNotNullOfOrNull { key ->
-                        errorBody?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
-                    }.orEmpty()
+                val errorCode = errorBody?.optString("error_code")
+                    ?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: errorBody?.optString("error")
+                        ?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: errorBody?.optString("code")
+                        ?.takeIf { it.isNotBlank() && it != "null" && it.toIntOrNull() == null }
+                    .orEmpty()
                 val message = errorBody?.optString("msg")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: errorBody?.optString("error_description")?.takeIf { it.isNotBlank() }
