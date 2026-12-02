@@ -80,3 +80,17 @@
 - **Санҷиш:** PASS — GitHub Actions Android run [46804764581](https://github.com/Khayom1/SHAHRVAND/actions/runs/46804764581) дар commit 116d805: manifest permission guard, unit tests, optimized ARM64 APK, universal APK ва Play AAB build/upload ҳама PASS. PASS — Pages run [46804764589](https://github.com/Khayom1/SHAHRVAND/actions/runs/46804764589): site validation, artifact upload ва deploy PASS. PASS — static documentation checks: ҳамаи local Markdown links resolve шуданд, Mermaid fence balanced ва privacy/architecture/release markers мавҷуданд. Local Gradle иҷро нашуд; CI далели build/test аст.
 - **Маҳдудиятҳо / blocker:** дар main ҳанӯз self-service account/data deletion, retention policy, parental/guardian consent, Keystore-backed token encryption, handling-и refresh failure-и муваққатии network, UI/accessibility tests, iOS, Tajikistan maps ва nutrition integration вуҷуд надоранд. PR #1 ва #5–#14 ҳанӯз open/unmerged мебошанд. Иҷрокунандаи локалии Gradle/Android SDK дастрас набуд.
 - **Супориши навбатӣ / handoff:** навбати нисфирӯзӣ аввал main HEAD ва CI run-ҳои навро тасдиқ кунад; баъд token refresh-ро аз transient network error ҷудо кунад, token storage-ро бо Android Keystore арзёбӣ кунад, data deletion/retention ва parental-consent-ро тарҳрезӣ намояд, UI/accessibility tests илова кунад ва PR-ҳои nutrition/health-ро танҳо баъди diff review ва CI санҷад. Map/geodata бояд аз манбаи иҷозатдодашуда тарҳрезӣ шавад.
+
+
+### [2026-12-02 08:58 Asia/Dushanbe] — chatgpt-achievement-morning-2026-12-02 — Achievement-focused PR audit
+
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime; connected GitHub integration.
+- **Масъулият:** санҷиши PR-ҳои SHAHRVAND аз нуқтаи назари пешбурди GitHub Achievements ва бехатарии merge.
+- **Ҳолат:** COMPLETED — REVIEW ONLY; ҳеҷ тағйироти код ё базаи додаҳо анҷом дода нашуд.
+- **Мақсад / меъёрҳои қабул:** муайян кардани PR-ҳое, ки метавонанд ба Pull Shark мусоидат кунанд, бе вайрон кардани health-data privacy, migration integrity ва release safety.
+- **Файлҳо / модулҳо:** PR #8, #10, #11, #12, #13, #14 ва CI-и Android санҷида шуданд. Ҳуҷҷати нави `aiagent_Achievements.md` барои ҳамоҳангсозии Achievement-ҳо сохта шуд.
+- **Натиҷаи воқеӣ:** PR #10 ҳоло ба feature branch равона шудааст ва CI-и охирини Android ноком буд; PR-ҳои health/nutrition/release бе exact-head CI ва санҷиши зарурии Android merge карда намешаванд. Ҳеҷ PR merge нашуд.
+- **Commit:** `5162e947ffa9036eef41830fe1318c3be2e171fa` — aiagent_Achievements.md.
+- **Санҷиш:** NOT RUN — танҳо аудит ва ҳуҷҷатгузорӣ; коди барнома тағйир наёфт.
+- **Монеаҳо / вобастагӣ:** exact-head Android CI, санҷиши migration-и Supabase ва санҷиши дастгоҳи воқеӣ барои қисмҳои вобаста ба Health Connect/foreground service.
+- **Супориши навбатӣ / handoff:** агенти навбатӣ аввал HEAD ва CI-и ҳар PR-ро нав кунад; PR-и нокомро ислоҳ кунад; merge танҳо баъди санҷиши пурра ва риояи privacy/release rules.
