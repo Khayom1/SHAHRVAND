@@ -1,75 +1,97 @@
 # SHAHRVAND — Technical Status
 
-**Release:** 1.0.0 · **Snapshot:** 2026-11-24 · **Branch:** `release/v1.0.0`
+**Snapshot:** 2026-12-02  
+**Branch:** `main`  
+**App version:** 1.0.1 (versionCode 2)
 
-## Product scope
+## Product capabilities in main
 
-V1 is a small personal-growth game for age 7+: seven short missions in learning, kindness, nature, community, and focus. The interface is available in Tajik, Russian, and English. Onboarding asks only for an optional nickname and age band. No real name, surname, date of birth, email, phone, or password is required.
+- Account registration, login, session refresh, profile update, and password change.
+- Tajik/Russian/English interface strings and theme settings.
+- Dashboard, daily/weekly tasks, learning interests, XP, levels, streak/daily progress, achievements, and leaderboard.
+- Personal space with notes/plans/reports/events and personal income/expense entries.
+- GPS walking/running/cycling tasks with foreground tracking and server-side evidence validation.
+- Pose-based exercise tasks using on-device camera analysis.
+- Learning tasks with foreground-time and quiz evidence.
+- Health Connect READ_STEPS and READ_SLEEP integrations; qualifying automatic Samsung Health sleep sessions can receive server-authoritative XP.
+- Supabase public mission catalogue with bundled fallback.
+- Public static website and multilingual privacy disclosure.
 
-## Implemented
+## Explicitly not implemented in main
 
-- Four tabs: Home, Missions, Progress, Future.
-- Seven bundled missions, translated to three languages.
-- XP, levels, four achievement thresholds, and a three-mission daily goal.
-- A mission can award XP once per local calendar day.
-- Local app-private storage for nickname, age band, language, XP, lifetime completion count, and today's completion IDs.
-- Local data reset in Settings.
-- Offline catalogue fallback.
-- XP is labelled as personal progress, not money or official verification.
-- Roadmap distinguishes active features from plans.
+- iOS application.
+- Tajikistan maps, route planning, civic-service map, or a verified geographic data layer.
+- Integrated nutrition diary/catalog in the main branch.
+- In-app chat/community feeds and full local challenge moderation.
+- Self-service account deletion or server-side activity/sleep evidence deletion.
+- Verified parental/guardian consent workflow.
+- Automated UI/instrumentation/accessibility test suite.
 
-## Age groups and network boundary
-
-| Age band | Mission catalogue | Profile/progress | App-server requests |
-|---|---|---|---|
-| 7–12 | Bundled | Device only | None |
-| 13–17 | Bundled | Device only | None |
-| 18+ | Supabase catalogue with bundled fallback | Device only | Read-only GET for public mission content |
-
-The app does not send nickname, age band, XP, mission IDs, profile data, or a user token to Supabase. An 18+ catalogue request carries normal HTTP connection metadata; this is disclosed in the privacy policy. No Supabase user/auth account is created.
+Nutrition and expanded health/UI work exists in open, unmerged pull requests; it must not be treated as released main-branch functionality until integrated and verified.
 
 ## Android configuration
 
 | Setting | Value |
 |---|---|
 | Application ID | `tj.shahrvand.app` |
-| Version | `1.0.0` / code 1 |
+| Version | `1.0.1` / code `2` |
 | Min SDK | 26 |
 | Compile / target SDK | 36 / 36 |
 | Java target | 17 |
-| AGP / Kotlin | 8.13.2 / 2.2.21 |
+| Kotlin | 2.2.21 |
+| Android Gradle Plugin | 8.13.2 |
 | CI Gradle | 8.13 |
 
-UI: Jetpack Compose + Material 3. The manifest declares only `INTERNET`. There are no location, camera, microphone, or location foreground-service permissions. The former GPS service has been removed from this release branch.
+The Play variant is multi-ABI. Direct optimized APK output is ARM64-only; a universal APK and Play AAB are also built. Release artifacts from CI are not signed with an owner-controlled production release key.
 
-The APK includes the public Supabase publishable key, not a service-role or secret key.
+## Server and data
 
-## Supabase
+Supabase is used for account authentication, profiles, personal space, interest selection, activity sessions, sleep rewards, achievements, leaderboards, and the public mission catalogue. User-specific rows use RLS in the reviewed migrations. The Android build contains the Supabase URL and publishable key only; service credentials belong in Edge Function secrets.
 
-Connected project: `bgfcpnlxztziigrsyuqp` (existing Khayom1 project, also used by other applications).
+Activity XP and sleep XP are server-authoritative. GPS evidence submits derived metrics and a route hash, not raw coordinates. Pose evidence submits derived metrics, not images/video. Eligible automatic Samsung Health sleep rewards submit date/timestamps/source metadata; sleep stages are not submitted.
 
-Table: `public.shahrvand_missions`. Seven content rows are seeded. RLS is enabled. Privilege query verified: `anon` can SELECT and cannot INSERT, UPDATE, or DELETE. No SHAHRVAND user/profile/progress table exists.
+See [the current privacy/data-flow notice](PRIVACY_POLICY.md) and [the public policy page](../site/privacy/index.html).
 
-The Supabase project is shared with other Khayom1 apps. SHAHRVAND touched only its prefixed mission table and did not modify the existing application functions or migrations. If the Data API is disabled or the table is not exposed in project API settings, the 18+ fetch will fall back to bundled content. Verify the GET endpoint on a device before publishing.
+## QA and automation
 
-## CI and tests
+The Android workflow runs:
+- Manifest permission guard, including rejection of background-location and microphone permissions.
+- `:app:testPlayDebugUnitTest`.
+- `:app:assembleDirectOptimized`.
+- `:app:assembleUniversalOptimized`.
+- `:app:bundlePlayRelease`.
 
-`ProgressRulesTest.kt` covers level progression, current-level progress, duplicate daily completion, and daily-goal clamping.
+Current unit-test files:
+- `ProgressRulesTest.kt`
+- `SleepRulesTest.kt`
+- `InterestSelectionRulesTest.kt`
+- `ActivityTrackingServiceRulesTest.kt`
 
-Android CI runs the manifest permission guard, `testDebugUnitTest`, `assembleDebug`, and `assembleRelease`. Artifacts are debug APK and unsigned release APK. CI success does not prove physical-device usability and does not sign the release.
+No UI/instrumentation or automated accessibility tests were found in the current test tree. Physical-device testing remains necessary for Health Connect permissions, foreground GPS behavior, camera pose processing, battery usage, and font scaling/screen-reader behavior.
 
-## Explicit V1 exclusions
+The public website is deployed by the single maintained `web-preview.yml` workflow. The duplicate `static.yml` and `jekyll-gh-pages.yml` workflows have been removed to avoid competing deployments.
 
-No GPS, location verification, photos/videos, uploads, chat, public ranking, admin review panel, cloud profile, cross-device sync, payment, ads, or in-app purchase. Mission completion is self-reported; local XP can be reset or modified on-device and is not independently verified.
+## High-priority risks and release gates
 
-## Remaining publication gates
+1. **Account/data deletion:** the app can delete individual notes and financial entries, but has no self-service account deletion or user-facing deletion for server-side activity/sleep evidence. Implement a verified private request flow and retention/deletion policy.
+2. **Minors:** accounts from age 7 are accepted, but the reviewed client has no verified parent/guardian-consent workflow. Resolve legal and product safeguards before public release to minors.
+3. **Session-token storage:** access/refresh tokens are held in app-private SharedPreferences; evaluate Android Keystore-backed encryption and safe token migration.
+4. **Transient authentication failures:** the current main flow clears the local session on any token-refresh exception. A temporary network/server failure can therefore sign the user out; distinguish invalid/expired refresh credentials from transient failures.
+5. **Privacy assurance:** validate Supabase RLS and RPC privileges against the deployed project, not only migration files; review logs for accidental personal-data leakage.
+6. **Accessibility and localization:** add Compose UI tests for Tajik/Russian/English, screen readers, contrast, font scaling, and narrow/large screens.
+7. **Performance:** GPS route hashing currently recalculates a digest from the accumulated in-memory route string on every accepted sample; profile it and consider incremental hashing.
+8. **Maintainability:** split the large MainActivity orchestration into feature-level state holders and navigation boundaries.
+9. **Release signing/device QA:** test on real Android devices and sign with an owner-controlled production keystore before Play submission.
 
-1. Green CI on the final release branch head.
-2. Physical Android device testing.
-3. Verify no network request in 7–17 modes and successful/fallback catalogue behaviour in 18+ mode.
-4. Verify Pages landing/privacy site.
-5. Complete Google Play audience, content-rating, and Data safety declarations for the final signed APK.
-6. Sign with an owner-controlled private release keystore.
-7. Create the public release only after the signed APK is validated.
+## Repository integration status
 
-A signed distributable APK and physical-device validation remain release blockers.
+As of this snapshot, PRs #1 and #5–#14 remain open/unmerged. PRs #2–#4 are merged. Do not assume any code on feature/release branches is present in main; compare and validate before integration. Main is the current direct-work branch, but all GitHub protections and required checks must remain respected.
+
+## Current next initiatives
+
+- Implement account deletion, retention, and export controls with server-side auditability.
+- Add a parent/guardian consent and child-safety model before onboarding minors.
+- Harden session storage and make token refresh resilient to temporary network failure.
+- Add UI/accessibility/instrumentation coverage.
+- Integrate nutrition and health PR work only after diff review, conflict resolution, and CI.
+- Design a verified Tajikistan maps/geodata module with an approved data source.

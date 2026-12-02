@@ -1,66 +1,103 @@
-# SHAHRVAND — V1 Architecture
+# SHAHRVAND — Current Architecture
 
-**Branch:** `release/v1.0.0` · **Version:** 1.0.0
+**Snapshot:** 2026-12-02  
+**Branch:** `main`  
+**Android version:** 1.0.1 (versionCode 2)
 
-## System boundary
+## System overview
 
-V1 has one native Android client and one read-only public content endpoint for the 18+ age band.
+SHAHRVAND is currently an Android-first application with a Jetpack Compose client and a Supabase backend. The current main branch is materially newer than the original local-only V1 design: it includes account authentication, personal data, server-verified activity sessions, sleep rewards, achievements, and leaderboards.
 
 ```mermaid
 flowchart TB
-  subgraph Android["Android application"]
-    Gate["Neutral age-band onboarding"]
-    UI["Jetpack Compose UI"]
-    Store[("App-private SharedPreferences")]
-    Rules["Local progress rules"]
-    Gate --> UI
-    UI <--> Store
-    UI --> Rules
-    Rules --> Store
+  subgraph Android["Android app — :app"]
+    Main["MainActivity / Compose navigation"]
+    Auth["SupabaseAuthRepository"]
+    Personal["PersonalSpace"]
+    Competition["CompetitionScreens"]
+    Activity["DailyActivityScreens"]
+    Location["ActivityLocationService"]
+    Sleep["SleepTrackingScreen"]
+    Health["Health Connect"]
+    Camera["On-device pose analysis"]
+    Main --> Auth
+    Main --> Personal
+    Main --> Competition
+    Main --> Activity
+    Main --> Sleep
+    Activity --> Location
+    Activity --> Health
+    Activity --> Camera
+    Sleep --> Health
   end
-  subgraph Supabase["Supabase — public content only"]
-    Catalog[("public.shahrvand_missions")]
+  subgraph Supabase["Supabase project"]
+    Edge["shahrvand-auth Edge Function"]
+    Tables[("Profiles, notes, finance, interests, sessions, sleep")]
+    RPC["Server-authoritative RPCs"]
+    Catalog[("Public mission catalogue")]
+    Leaderboard["Leaderboard and achievement views"]
+    Auth --> Edge
+    Personal --> Tables
+    Competition --> RPC
+    Activity --> RPC
+    Sleep --> RPC
+    RPC --> Tables
+    RPC --> Leaderboard
+    Main --> Catalog
   end
-  UI -->|"18+ only: GET mission catalogue"| Catalog
-  UI -. "7–17: no network call" .-> Store
 ```
 
-The 18+ request reads public mission content only. There is no user authentication, profile synchronisation, user progress upload, or write path.
+## Android client
 
-## Android
+Single Gradle module: `:app`, Kotlin, Jetpack Compose, Material 3.
 
-Single Gradle module: `:app`.
+- `MainActivity.kt`: app composition, authentication state, navigation, local preferences, dashboard, profile entry points, and daily progress.
+- `SupabaseAuthRepository.kt`: registration, login, session refresh, profile update, and password change through the Supabase Edge Function/Auth API.
+- `PersonalSpace.kt`: owner-scoped notes, plans, reports, events, and income/expense records.
+- `CompetitionScreens.kt`: weekly tasks, leaderboard periods, rank display, and achievement summary.
+- `DailyActivityScreens.kt`: GPS, pose-exercise, and learning tasks; obtains server sessions and submits evidence for verification.
+- `ActivityLocationService.kt`: user-started location foreground service and in-memory GPS/step metrics. It now requires an explicit start intent and fine-location permission and does not restart after process death.
+- `SleepTrackingScreen.kt`: reads Health Connect sleep sessions after READ_SLEEP permission and requests a server reward only for a qualifying automatic Samsung Health record.
+- `ProgressRules.kt`: XP/level calculations, duplicate mission rules, daily progress, and Asia/Dushanbe day-boundary timing.
+- `SupabaseMissionRepository.kt`: reads the public mission catalogue with a bundled fallback.
+- `ProfileSettings.kt` and `AppTheme.kt`: profile/settings and shared visual system.
 
-- `MainActivity.kt`: onboarding, age gate, Home/Missions/Progress/Future screens, mission cards, XP, achievements, settings, and language selection.
-- `Mission`: shared data model for translated mission titles/descriptions and reward metadata.
-- `ProgressRules.kt`: pure level, duplicate-completion, and daily-progress functions.
-- `SupabaseMissionRepository.kt`: read-only 18+ HTTP client; no profile fields are included. Errors return null so bundled missions remain available.
-- `app/src/test/`: unit tests for local progress rules.
+The Android manifest declares internet, fine/coarse location, activity recognition, camera, location foreground-service, Health Connect READ_STEPS, and READ_SLEEP permissions. It does not declare background-location, microphone, contacts, or SMS permissions. GPS and camera access are gated by the corresponding user-started activity flow.
 
-No location service, media uploader, user repository, auth module, or user backend is present.
+## Supabase backend
 
-## Local persistence
+- `supabase/functions/shahrvand-auth/index.ts`: registration/login/profile/password operations. Supabase secret/service credentials are read from Edge Function environment variables and must never be placed in the Android client.
+- `supabase/migrations/`: schema, RLS, private implementation functions, and public RPC wrappers.
+- Account/profile data: `shahrvand_profiles` and Supabase Auth.
+- Personal space: `shahrvand_notes` and `shahrvand_financial_entries`, with owner-scoped RLS.
+- Learning interests: `shahrvand_user_interests`.
+- Activity: `shahrvand_activity_sessions`; server functions validate task, date, nonce, evidence shape/ranges, time, and activity-specific thresholds before XP is awarded.
+- Sleep: `shahrvand_sleep_completions`; server function checks Dushanbe wake date, source, duration, age target, and one reward per user/date.
+- Competition: weekly tasks, completions, achievement awards, and leaderboard RPCs. Leaderboard results expose aggregate rank fields and login to authenticated users.
+- Public catalogue: active mission content read by the client.
 
-Preferences file: `shahrvand_v1`.
+RLS is enabled on the reviewed owner-specific notes, finance, activity-session, sleep-completion, and interest tables. Public RPCs use constrained private implementations; review each migration before changing privileges or security-definer logic.
 
-Stored keys: `language`, `age_band`, `nickname`, `total_xp`, `total_completed`, `progress_day`, and `completed_today`. The daily set is reset when the app is opened on a new local calendar date. Reset Settings clears app data.
+## Data and privacy boundaries
 
-## Age-gated network logic
+- Registration sends first name, optional last name, age, and login. Supabase Auth handles passwords; a technical email identity is derived from the login, so users are not asked for a real email or phone.
+- Session tokens are stored in app-private Android SharedPreferences.
+- GPS coordinates are processed locally during a task. The activity evidence payload contains distance, sample count, accuracy, maximum speed, step count, and a route hash, not raw coordinates.
+- Pose evidence contains derived repetition/frame/visibility/confidence metrics; the pose flow does not upload photos or video.
+- Sleep reward requests send wake date, start/end timestamps, source package, and manual flag for eligible automatic Samsung Health data. Sleep stages are not included in the reward payload.
+- Notes and finance records are private to the account owner. Leaderboard login and aggregate scores are visible to authenticated users.
+- The public privacy disclosure is maintained at `site/privacy/index.html` and mirrored in `docs/PRIVACY_POLICY.md`.
 
-The onboarding presents 7–12, 13–17, and 18+ choices.
+## Web and CI/CD
 
-- 7–12 and 13–17 use bundled data. Supabase repository is not called.
-- 18+ may fetch active public missions. No user-specific fields or auth token are sent.
-- Failed fetch falls back to bundled content.
+- `site/`: public static website and privacy page.
+- `.github/workflows/web-preview.yml`: the single maintained GitHub Pages deployment workflow. The competing root-static and Jekyll workflows were removed to prevent concurrent deployments to the same Pages environment.
+- `.github/workflows/android-ui.yml`: manifest permission guard, unit tests, optimized ARM64 APK, universal APK, and Play AAB builds.
 
-## Supabase table
+## Known architectural boundaries
 
-`public.shahrvand_missions` contains curated public content only. RLS is enabled. The public Data API role has SELECT permission only and the policy returns active rows. There is no public insert/update/delete policy.
-
-The connected project is shared with other Khayom1 applications; SHAHRVAND uses only this prefixed table.
-
-## Trust model and deferred features
-
-XP is local and self-reported. It is not tamper-proof or independently verified. V1 therefore has no public leaderboard, cash reward, or official civic-impact claim.
-
-Evidence review, admin moderation, accounts, server-side rewards, sync, and rankings require a separate backend design, authentication/authorization, audit history, abuse controls, and a privacy review before implementation.
+- Android is implemented; no iOS client is present in main.
+- No Tajikistan map/geospatial product module is present in main.
+- Nutrition diary/catalog features are not integrated in main; related work remains in unmerged PRs.
+- `MainActivity.kt` remains a large orchestration file and should be decomposed into feature/state/navigation modules before further growth.
+- UI/instrumentation/accessibility test coverage is not yet present in the reviewed test tree.
