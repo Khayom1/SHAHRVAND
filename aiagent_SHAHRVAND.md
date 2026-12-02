@@ -120,7 +120,7 @@
 - **Супориши навбатӣ / handoff:** дар дастгоҳи воқеӣ migration ва recovery-и Android Keystore-ро санҷ; account deletion/retention ва parental-consent-ро бо backend-и тасдиқшуда тарҳрезӣ кун; Compose UI/accessibility tests илова кун; барои харитаи Тоҷикистон манбаи геододаҳои иҷозатдодашударо муайян кун.
 
 
-### [2026-12-02 13:35–14:01 Asia/Dushanbe] — chatgpt-shahrvand-midday-2026-12-02 — Midday auth reliability, UI smoke coverage and repository review
+### [2026-12-02 13:35–14:06 Asia/Dushanbe] — chatgpt-shahrvand-midday-2026-12-02 — Midday auth reliability, UI smoke coverage and repository review
 
 - **Платформа / иҷрокунанда:** ChatGPT automation runtime бо GitHub integration; як иҷрокунандаи воқеӣ, бе subagent ё параллелизми сохта.
 - **Масъулият:** тасдиқи handoff-и субҳ; session-refresh reliability; Compose auth accessibility smoke coverage; аудит/статуси PR ва CI; ҳамоҳанг кардани technical status ва дафтари агентҳо.
@@ -145,12 +145,12 @@
 - **PR / branch state:** 11 PR кушода ва unmerged мебошанд: #1 ва #5–#14; #2–#4 merged. Дар вақти санҷиш #1, #5, #8, #12, #13 ва #14 mergeable=false; #6, #7, #9, #10 ва #11 mergeable=true. Ягон PR дар ин навбат merge ё тағйир дода нашуд.
 - **Санҷиш:** PASS — Android CI run [46809494908](https://github.com/Khayom1/SHAHRVAND/actions/runs/46809494908) барои commit-и 53b074b; ҳамаи step-ҳои job, аз ҷумла unit tests ва APK/AAB builds, муваффақ буданд. NOT VERIFIED — exact HEAD-и ab3f786 ва 1b1ad63: combined statuses холӣ буданд; workflow-run connector танҳо PR-triggered runs-ро бармегардонад, бинобар ин push-run-и main тасдиқ карда нашуд. MainActivityUiTest ва test-ҳои нави refresh policy ҳанӯз PASS эълон карда намешаванд. Local Gradle/Android SDK ва checkout дастрас набуданд; local build/test иҷро нашуд. Санҷиши Keystore дар дастгоҳи воқеӣ ҳам NOT RUN.
 - **Ҳисоби commit-и имрӯз — Asia/Dushanbe, 2026-12-02:**
-  - **Raw unique SHA:** 25.
-  - **Validated useful:** 19 — 18-и handoff-и субҳ + commit-и 53b074b, ки diff-и он санҷида ва Android CI-и exact commit PASS шуд.
-  - **Rejected / unverified:** 4 — 3f55107 (comment-only), d7d1b23 (IN_PROGRESS бе натиҷаи тасдиқшуда), 5162e94 (ҳуҷҷати Achievement берун аз scope-и SHAHRVAND) ва 6f8b992 (танҳо сабти IN_PROGRESS).
+  - **Raw unique SHA:** 27 (snapshot through f3a8a6d; the final ledger-update commit itself is excluded from this snapshot).
+  - **Validated useful:** 20 — 18-и handoff-и субҳ + 53b074b, ки diff-и он санҷида ва Android CI-и exact commit PASS шуд + 1d80bc0, ки technical status-ро бо санҷиши ҳуҷҷатӣ дуруст кард.
+  - **Rejected / unverified:** 5 — 3f55107 (comment-only), d7d1b23 (IN_PROGRESS бе натиҷаи тасдиқшуда), 5162e94 (ҳуҷҷати Achievement берун аз scope-и SHAHRVAND), 6f8b992 (танҳо сабти IN_PROGRESS) ва f3a8a6d (танҳо ledger/coordination update).
   - **Pending validation:** 2 — 1b1ad63 ва ab3f786; тағйироти воқеӣ доранд, аммо exact-head test/CI тасдиқ нашудааст.
-  - **Remaining:** max(0, 201 - 19) = 182.
-  - **Саҳми ҳамин навбати нисфирӯзӣ:** 3 raw commit; 0 validated useful то тасдиқи exact-head CI; 1 rejected/unverified (6f8b992); 2 pending (1b1ad63, ab3f786). Commit-ҳои дигар contributor-ҳо ба ин навбат нисбат дода нашуданд.
+  - **Remaining:** max(0, 201 - 20) = 181.
+  - **Саҳми ҳамин навбати нисфирӯзӣ то ин snapshot:** 5 raw commit; 1 validated useful (1d80bc0); 2 excluded from KPI (6f8b992, f3a8a6d); 2 pending (1b1ad63, ab3f786). Commit-ҳои дигар contributor-ҳо ба ин навбат нисбат дода нашуданд.
   - Ҳадафи 201+ ҳанӯз иҷро нашудааст; ягон commit барои пур кардани KPI сохта нашуд.
 - **Монеаҳо / вобастагӣ:** CI-и push ба main аз connector-и дастрас тасдиқ карда намешавад; runtime checkout/Gradle/Android SDK надорад; дастгоҳи Android барои Keystore recovery нест; account deletion ба schema/RLS ва cascade-и production вобаста аст; parental-consent ва манбаи иҷозатдодашудаи харитаи Тоҷикистон ҳанӯз мавҷуд нестанд.
 - **Супориши навбатӣ / handoff:** (1) run-и Android UI CI-ро барои HEAD-и охирин аз GitHub тасдиқ кун; (2) refresh-и concurrent-ро бо Mutex/single-flight ва regression test ҳал кун; (3) Keystore migration/recovery-ро дар emulator/device бисанҷ; (4) schema, RLS ва cascade-и deployed-ро пеш аз account deletion тасдиқ кун; (5) parental-consent ва retention-ро бо legal/privacy review тарҳрезӣ кун; (6) PR #6/#10/#14 ва дигар PR-ҳои health/nutrition-ро diff-by-diff ва dependency-aware баррасӣ кун, вале stacked/release PR-ро бе CI ба main ворид накун; (7) манбаи иҷозатдодашудаи geodata-и Тоҷикистонро муайян кун.
