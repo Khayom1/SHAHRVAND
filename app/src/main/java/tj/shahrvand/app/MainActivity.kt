@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,19 +67,41 @@ private const val PREFS_NAME = "shahrvand_v1"
 private const val DAILY_TARGET = 3
 
 class MainActivity : ComponentActivity() {
+    private val stepPermissionRequest = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startStepTrackingService()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 29 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.ACTIVITY_RECOGNITION
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            stepPermissionRequest.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+        } else {
+            startStepTrackingService()
+        }
+        window.statusBarColor = android.graphics.Color.rgb(10, 12, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 12, 17)
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility = 0
         setContent {
             val preferences = remember {
                 getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
             }
             var themeMode by remember {
-                mutableStateOf(preferences.getString("theme_mode", "system") ?: "system")
+                mutableStateOf((preferences.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it })
             }
             DisposableEffect(preferences) {
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
                     if (key == "theme_mode") {
-                        themeMode = shared.getString("theme_mode", "system") ?: "system"
+                        themeMode = (shared.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it }
                     }
                 }
                 preferences.registerOnSharedPreferenceChangeListener(listener)
@@ -86,6 +109,14 @@ class MainActivity : ComponentActivity() {
             }
             ShahrvandTheme(themeMode) { ShahrvandApp() }
         }
+    }
+
+    private fun startStepTrackingService() {
+        val sensor = (getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+            .getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return
+        androidx.core.content.ContextCompat.startForegroundService(
+            this, android.content.Intent(this, ActivityLocationService::class.java)
+        )
     }
 }
 
@@ -182,10 +213,11 @@ private fun ShahrvandApp() {
     var accountLogin by remember { mutableStateOf(prefs.getString("login", "") ?: "") }
     var fontScale by remember { mutableFloatStateOf(prefs.getFloat("font_scale", 1.0f).coerceIn(0.90f, 1.15f)) }
     var fontFamilyChoice by remember { mutableStateOf(prefs.getString("font_family", "system") ?: "system") }
-    var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+    var themeMode by remember { mutableStateOf((prefs.getString("theme_mode", "dark") ?: "dark").let { if (it == "system") "dark" else it }) }
     val currentThemeIsDark = LocalShahrvandPalette.current.isDark
     var financeEntries by remember { mutableStateOf(emptyList<MoneyEntry>()) }
     var tab by remember { mutableIntStateOf(0) }
+    var healthSection by remember { mutableStateOf("profile") }
     var totalXp by remember { mutableIntStateOf(prefs.getInt("total_xp", 0)) }
     var totalCompleted by remember { mutableIntStateOf(0) }
     var achievementSummary by remember { mutableStateOf<AchievementSummary?>(null) }
@@ -361,15 +393,23 @@ private fun ShahrvandApp() {
         modifier = Modifier.fillMaxSize().shahrvandCanvas(),
         containerColor = Color.Transparent,
         bottomBar = {
+            val navTabs = listOf(0, 4, 2, 1, 3)
             val labels = listOf(
                 tr(language, "Асосӣ", "Главная", "Home"),
-                tr(language, "Вазифаҳо", "Задания", "Tasks"),
-                tr(language, "Рейтинг", "Рейтинг", "Ranking"),
+                tr(language, "Саломатӣ", "Здоровье", "Health"),
+                tr(language, "Ҷомеа", "Сообщество", "Community"),
+                tr(language, "Мақсадҳо", "Цели", "Goals"),
                 tr(language, "Профил", "Профиль", "Profile")
             )
-            val icons = listOf(Icons.Filled.Home, Icons.Filled.Explore, Icons.Filled.EmojiEvents, Icons.Filled.AccountCircle)
+            val icons = listOf(
+                Icons.Filled.Home,
+                Icons.Filled.Favorite,
+                Icons.Filled.Explore,
+                Icons.Filled.TaskAlt,
+                Icons.Filled.AccountCircle
+            )
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 7.dp),
                 shape = RoundedCornerShape(25.dp),
                 color = LocalShahrvandPalette.current.surface.copy(alpha = 0.98f),
                 contentColor = Ink,
@@ -377,31 +417,32 @@ private fun ShahrvandApp() {
                 shadowElevation = 3.dp
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     labels.forEachIndexed { index, label ->
-                        val selected = tab == index
+                        val destination = navTabs[index]
+                        val selected = tab == destination
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                                 .background(if (selected) LocalShahrvandPalette.current.selected else Color.Transparent)
                                 .clickable {
-                                    tab = index
-                                    if (index != 0) homeDestination = "dashboard"
+                                    tab = destination
+                                    if (destination != 0) homeDestination = "dashboard"
                                 }
-                                .padding(horizontal = 2.dp, vertical = 8.dp),
+                                .padding(horizontal = 1.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 icons[index], contentDescription = label,
                                 tint = if (selected) Navy else Muted,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 label, color = if (selected) Navy else Muted,
-                                fontSize = 10.sp,
+                                fontSize = 9.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1
                             )
@@ -439,45 +480,29 @@ private fun ShahrvandApp() {
                         Box(Modifier.weight(1f)) {
                             SleepTrackingScreen(
                                 language = language,
-                                age = accountAge,
-                                onReward = { date, startedAt, endedAt, sourcePackage, isManual ->
-                                    val awarded = SupabaseSleepRepository.award(
-                                        token = getValidAccessToken(),
-                                        wakeDate = date,
-                                        startedAt = startedAt,
-                                        endedAt = endedAt,
-                                        sourcePackage = sourcePackage,
-                                        isManual = isManual
-                                    )
-                                    if (awarded) {
-                                        val summary = SupabaseCompetitionRepository.myAchievements(getValidAccessToken())
-                                        totalXp = summary.totalXp
-                                        totalCompleted = summary.verifiedTasks
-                                        achievementSummary = summary
-                                        achievementSummaryLoading = false
-                                        prefs.edit()
-                                            .putInt("total_xp", summary.totalXp)
-                                            .putInt("total_completed", summary.verifiedTasks)
-                                            .apply()
-                                    }
-                                    awarded
-                                }
+                                age = accountAge
                             )
                         }
                     }
                     else -> HomeScreen(
                         language = language,
                         nickname = nickname,
+                        userId = prefs.getString("auth_user_id", "") ?: "",
                         ageBand = ageBand ?: "7_12",
+                        age = accountAge,
                         summary = achievementSummary,
                         summaryLoading = achievementSummaryLoading,
                         onOpenMissions = { tab = 1 },
+                        onOpenActivity = { tab = 1 },
+                        onOpenNutrition = { healthSection = "nutrition"; tab = 4 },
+                        getAccessToken = ::getValidAccessToken,
                         onOpenLeaderboard = { tab = 2 },
                         onOpenNotes = {
                             personalSection = "notes"
                             homeDestination = "personal"
                         },
                         onOpenSleep = { homeDestination = "sleep" },
+                        onOpenHealth = { healthSection = "profile"; tab = 4 },
                         onOpenProfile = { tab = 3 },
                         onOpenSettings = { settingsOpen = true },
                         onToggleTheme = {
@@ -488,6 +513,27 @@ private fun ShahrvandApp() {
                 }
                 1 -> DailyActivitiesScreen(language, ::getValidAccessToken)
                 2 -> LeaderboardScreen(language, ageBand ?: "18_plus", ::getValidAccessToken)
+                4 -> if (healthSection == "nutrition") {
+                    NutritionScreen(
+                        language = language,
+                        userId = prefs.getString("auth_user_id", "") ?: "",
+                        age = accountAge,
+                        getAccessToken = ::getValidAccessToken,
+                        onBack = { healthSection = "profile" }
+                    )
+                } else {
+                    HealthProfileScreen(
+                        language = language,
+                        userId = prefs.getString("auth_user_id", "") ?: "",
+                        age = accountAge,
+                        getAccessToken = ::getValidAccessToken,
+                        onOpenNutrition = { healthSection = "nutrition" },
+                        onBack = {
+                            tab = 0
+                            homeDestination = "dashboard"
+                        }
+                    )
+                }
                 3 -> ShahrvandProfileScreen(
                     language = language,
                     firstName = accountFirstName,
@@ -516,16 +562,22 @@ private fun ShahrvandApp() {
                 else -> HomeScreen(
                     language = language,
                     nickname = nickname,
+                    userId = prefs.getString("auth_user_id", "") ?: "",
                     ageBand = ageBand ?: "7_12",
+                    age = accountAge,
                     summary = achievementSummary,
                     summaryLoading = achievementSummaryLoading,
                     onOpenMissions = { tab = 1 },
+                    onOpenActivity = { tab = 1 },
+                    onOpenNutrition = { healthSection = "nutrition"; tab = 4 },
+                    getAccessToken = ::getValidAccessToken,
                     onOpenLeaderboard = { tab = 2 },
                     onOpenNotes = {
                         personalSection = "notes"
                         homeDestination = "personal"
                     },
                     onOpenSleep = { homeDestination = "sleep" },
+                    onOpenHealth = { tab = 4 },
                     onOpenProfile = { tab = 3 },
                     onOpenSettings = { settingsOpen = true },
                     onToggleTheme = {
@@ -754,13 +806,19 @@ private fun BrandHeader(title: String, subtitle: String) {
 private fun HomeScreen(
     language: String,
     nickname: String,
+    userId: String,
     ageBand: String,
+    age: Int,
     summary: AchievementSummary?,
     summaryLoading: Boolean,
     onOpenMissions: () -> Unit,
+    onOpenActivity: () -> Unit,
+    onOpenNutrition: () -> Unit,
+    getAccessToken: suspend () -> String,
     onOpenLeaderboard: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenSleep: () -> Unit,
+    onOpenHealth: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleTheme: () -> Unit
@@ -774,6 +832,13 @@ private fun HomeScreen(
     val animatedTasks by animateIntAsState(tasks, tween(650), label = "home_task_count")
     val animatedProgress by animateFloatAsState(summary?.progress ?: 0f, tween(800), label = "home_title_progress")
     val citizenName = nickname.ifBlank { tr(language, "Шаҳрванд", "Гражданин", "Citizen") }
+    var latestWeightKg by remember(userId) { mutableStateOf<Double?>(null) }
+    LaunchedEffect(userId) {
+        if (userId.isNotBlank()) {
+            runCatching { HealthProfileRepository.load(userId, getAccessToken()) }
+                .onSuccess { latestWeightKg = it.latestMeasurement?.weightKg }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -803,94 +868,113 @@ private fun HomeScreen(
             }
         }
 
+        HealthActivityDashboard(
+            language = language,
+            onOpenActivity = onOpenActivity
+        )
+        NutritionDashboardCard(
+            language = language,
+            getAccessToken = getAccessToken,
+            onOpenNutrition = onOpenNutrition
+        )
+        SleepRecoveryDashboardCard(
+            language = language,
+            age = age,
+            onOpenSleep = onOpenSleep
+        )
+        HealthVitalsDashboardCard(language = language)
+
         Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = palette.surface),
-            shape = RoundedCornerShape(25.dp),
-            border = BorderStroke(1.dp, palette.border),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, palette.border)
         ) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr(language, "ПЕШРАФТИ ШАХСӢ", "ЛИЧНЫЙ ПРОГРЕСС", "PERSONAL PROGRESS"),
-                            color = palette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-                        Text(tr(language, "Натиҷаи ту", "Твой результат", "Your progress"),
-                            color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Surface(color = palette.goldSurface, shape = RoundedCornerShape(13.dp)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("🏅", fontSize = 14.sp)
-                            Text(if (summaryLoading) "…" else if (summary == null) "—" else badgeCount.toString(),
-                                color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("⚖️", fontSize = 23.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(tr(language, "ВАЗН", "ВЕС", "WEIGHT"),
+                        color = palette.muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(latestWeightKg?.let { String.format(java.util.Locale.US, "%.1f кг", it) } ?: "—",
+                        color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(if (summaryLoading) "…" else if (summary == null) "—" else animatedXp.toString(),
-                            color = palette.ink, fontSize = 35.sp, fontWeight = FontWeight.Black)
-                        Text("XP · " + tr(language, "холҳои ҷамъшуда", "всего очков", "total points"),
-                            color = palette.muted, fontSize = 11.sp)
-                    }
-                    Column(
-                        Modifier.clip(RoundedCornerShape(15.dp)).background(palette.surfaceVariant)
-                            .padding(horizontal = 13.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(if (summaryLoading) "…" else if (summary == null) "—" else animatedTasks.toString(),
-                            color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(tr(language, "вазифаи тасдиқшуда", "подтверждено", "verified tasks"),
-                            color = palette.muted, fontSize = 9.sp, maxLines = 1)
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { if (summary == null) 0f else animatedProgress },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                    color = palette.green, trackColor = palette.surfaceVariant
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(language, "То унвони навбатӣ", "До следующего титула", "Next title"),
-                        color = palette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text(if (summaryLoading) "…" else if (summary == null) "—" else "$tasks/$nextTarget",
-                        color = palette.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                if (!summaryLoading && summary == null) {
-                    Text(tr(language,
-                        "Маълумоти сервер дастрас нест. Пайвастро санҷ ва саҳифаро аз нав кушо.",
-                        "Данные сервера недоступны. Проверь подключение и открой страницу снова.",
-                        "Server data is unavailable. Check your connection and reopen the page."),
-                        color = palette.danger, fontSize = 10.sp, lineHeight = 14.sp)
+                TextButton(onClick = onOpenHealth) {
+                    Text(tr(language, "Профил", "Профиль", "Profile"))
                 }
             }
         }
 
         Surface(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMissions),
-            color = palette.navy, contentColor = Color.White,
-            shape = RoundedCornerShape(19.dp), shadowElevation = 1.dp
+            color = palette.successSurface,
+            contentColor = palette.ink,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, palette.successBorder)
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(23.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tr(language, "Вазифаҳои имрӯз", "Задания на сегодня", "Today's tasks"),
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(tr(language, "Қадами навбатии худро интихоб кун", "Выбери следующий шаг", "Choose your next step"),
-                        color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("🌱", fontSize = 28.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        tr(language, "Ниҳолшинонӣ", "Посадка деревьев", "Tree planting"),
+                        color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr(language, "Ба тозагӣ ва сабзии Тоҷикистон саҳм гузор",
+                            "Внеси вклад в чистоту и озеленение Таджикистана",
+                            "Help keep Tajikistan clean and green"),
+                        color = palette.muted, fontSize = 10.sp, lineHeight = 14.sp
+                    )
                 }
-                Text("›", fontSize = 27.sp, fontWeight = FontWeight.Light)
+                Text("›", color = palette.green, fontSize = 27.sp, fontWeight = FontWeight.Light)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, palette.border)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    tr(language, "ТАВСИЯИ ИМРӮЗА", "СОВЕТ НА СЕГОДНЯ", "TODAY'S TIP"),
+                    color = palette.green, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    tr(language, "Ғизои мутавозин", "Сбалансированное питание", "Balanced nutrition"),
+                    color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    tr(language,
+                        "Дар рӯзномаи ғизо хӯрокҳои истеъмолкардаатро сабт кун, то миқдори калория ва моддаҳои ғизоӣ аз рӯйи маълумоти воқеӣ ҳисоб шавад.",
+                        "Записывай съеденные продукты в дневник, чтобы калории и питательные вещества рассчитывались по фактическим данным.",
+                        "Log the food you eat so calories and nutrients are calculated from actual entries."),
+                    color = palette.muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                TextButton(onClick = onOpenNutrition) {
+                    Text(tr(language, "Кушодани рӯзномаи ғизо", "Открыть дневник питания", "Open nutrition diary"))
+                }
             }
         }
 
         Text(tr(language, "ҚИСМҲОИ ШАҲРВАНД", "РАЗДЕЛЫ SHAHRVAND", "EXPLORE SHAHRVAND"),
             color = palette.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            DashboardShortcut(Modifier.weight(1f), "🏆", tr(language, "Рейтинг", "Рейтинг", "Ranking"), palette, onOpenLeaderboard)
-            DashboardShortcut(Modifier.weight(1f), "🗒", tr(language, "Ёддоштҳо", "Заметки", "Notes"), palette, onOpenNotes)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DashboardShortcut(Modifier.weight(1f), "🍎", tr(language, "Ғизо", "Питание", "Nutrition"), palette, onOpenNutrition)
             DashboardShortcut(Modifier.weight(1f), "🌙", tr(language, "Хоб", "Сон", "Sleep"), palette, onOpenSleep)
+            DashboardShortcut(Modifier.weight(1f), "💧", tr(language, "Об", "Вода", "Water"), palette, onOpenNutrition)
+            DashboardShortcut(Modifier.weight(1f), "⚖️", tr(language, "Вазн", "Вес", "Weight"), palette, onOpenHealth)
         }
         Spacer(Modifier.height(5.dp))
     }

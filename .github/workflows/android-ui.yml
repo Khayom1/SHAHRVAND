@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: shahrvand-android-${{ github.ref }}
+  group: shahrvand-android-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,10 +38,11 @@ jobs:
         run: |
           grep -q 'android.permission.ACCESS_FINE_LOCATION' app/src/main/AndroidManifest.xml
           grep -q 'android.permission.CAMERA' app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACTIVITY_RECOGNITION' app/src/main/AndroidManifest.xml
           grep -q 'android.permission.health.READ_STEPS' app/src/main/AndroidManifest.xml
           grep -q 'android.permission.health.READ_SLEEP' app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.FOREGROUND_SERVICE_LOCATION' app/src/main/AndroidManifest.xml
-          grep -q 'android:foregroundServiceType="location"' app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.FOREGROUND_SERVICE_HEALTH' app/src/main/AndroidManifest.xml
+          grep -q 'android:foregroundServiceType="health"' app/src/main/AndroidManifest.xml
           ! grep -E 'ACCESS_BACKGROUND_LOCATION|RECORD_AUDIO' app/src/main/AndroidManifest.xml
       - name: Run unit tests and assemble optimized ARM64 APK and Play App Bundle
         run: gradle :app:testPlayDebugUnitTest :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease
