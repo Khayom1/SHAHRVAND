@@ -155,3 +155,17 @@
 - **Монеаҳо / вобастагӣ:** CI-и push ба main аз connector-и дастрас тасдиқ карда намешавад; runtime checkout/Gradle/Android SDK надорад; дастгоҳи Android барои Keystore recovery нест; account deletion ба schema/RLS ва cascade-и production вобаста аст; parental-consent ва манбаи иҷозатдодашудаи харитаи Тоҷикистон ҳанӯз мавҷуд нестанд.
 - **Супориши навбатӣ / handoff:** (1) run-и Android UI CI-ро барои HEAD-и охирин аз GitHub тасдиқ кун; (2) refresh-и concurrent-ро бо Mutex/single-flight ва regression test ҳал кун; (3) Keystore migration/recovery-ро дар emulator/device бисанҷ; (4) schema, RLS ва cascade-и deployed-ро пеш аз account deletion тасдиқ кун; (5) parental-consent ва retention-ро бо legal/privacy review тарҳрезӣ кун; (6) PR #6/#10/#14 ва дигар PR-ҳои health/nutrition-ро diff-by-diff ва dependency-aware баррасӣ кун, вале stacked/release PR-ро бе CI ба main ворид накун; (7) манбаи иҷозатдодашудаи geodata-и Тоҷикистонро муайян кун.
 
+
+
+### [2026-12-02 20:13 Asia/Dushanbe] — chatgpt-shahrvand-evening-2026-12-02 — Evening reliability and CI recovery
+
+- **Платформа / иҷрокунанда:** ChatGPT automation runtime бо GitHub integration; як иҷрокунандаи воқеӣ.
+- **Масъулият:** тасдиқи handoff-и субҳ/нисфирӯзӣ; аудит ва барқарорсозии Android CI; ҳамоҳангсозии session refresh; review-и PR ва backlog.
+- **Ҳолат:** IN_PROGRESS
+- **Base:** main @ 11ba4bf23bd1965fe598acd5916e48326e8f624c
+- **Мақсад / меъёрҳои қабул:** refresh-и ҳамзамон набояд refresh-token-ро якчанд бор истеъмол кунад; Android emulator workflow бояд сабаби boot failure-ро ҳал карда, UI smoke test-ро иҷро кунад; ҳама натиҷаҳо аз GitHub тасдиқ шаванд.
+- **Файлҳои мавриди баррасӣ:** app/src/main/java/tj/shahrvand/app/MainActivity.kt; app/src/main/java/tj/shahrvand/app/SupabaseAuthRepository.kt; app/src/test/java/tj/shahrvand/app/AuthSessionFailurePolicyTest.kt; app/src/androidTest/java/tj/shahrvand/app/MainActivityUiTest.kt; .github/workflows/android-ui.yml; docs/TECHNICAL_STATUS.md; supabase/functions/shahrvand-auth/index.ts; issue #15; PR #1 ва #5–#14.
+- **Натиҷаи ибтидоии GitHub:** main @ 11ba4bf23bd1965fe598acd5916e48326e8f624c; protected=false. Android CI exact HEAD ноком шуд, зеро emulator бо -accel off оғоз шуда, Android Emulator мегӯяд hardware accelerator лозим аст ё ANDROID_I_WANT_MY_TCG=yes бояд дода шавад. Build/unit-test қисми пешинаи job муваффақ буд.
+- **Санҷиш:** ҳанӯз идома дорад; натиҷаи ниҳоӣ дар ҳамин сабт нав мешавад.
+- **Commit:** ҳанӯз нест.
+- **Супориши навбатӣ / handoff:** single-flight refresh + regression test татбиқ карда, CI emulator-ро бо TCG-и расман дастгиришуда фаъол кун; exact-head Actions натиҷаро санҷ ва backlog-ро бозбинӣ намо.
