@@ -201,3 +201,11 @@
 - **Security/privacy blockers:** account deletion/retention ва cascade-и production schema/RLS ҳанӯз тасдиқ нашудаанд; parental/guardian consent барои синни 7–17 ба privacy/legal review ниёз дорад; манбаи иҷозатдодашудаи geodata-и Тоҷикистон дар repo нест.
 - **Product gaps:** iOS source дар repo нест; харитаи Тоҷикистон дар main нест; nutrition PR-ҳо ба main ворид нашудаанд; MainActivity ҳанӯз калон аст; accessibility coverage ҳоло танҳо smoke test-и auth аст.
 - **Навбати оянда:** (1) run 46918936251-ро аз GitHub то анҷом тасдиқ кун; (2) агар step 7 PASS шавад, `90eee4e` ва `ab3f786`-ро ба validated илова карда, ҳисобро нав кун; агар FAIL шавад, logs-ро хонда сабаби дақиқро ислоҳ кун; (3) APK/AAB artifacts ва size-ро санҷ; (4) Keystore recovery/device test; (5) synchronous token persistence-ро аз main thread берун барор; (6) account deletion/retention танҳо баъди schema/RLS proof; (7) guardian consent/legal review; (8) geodata licensing ва PR #6/#8/#10/#14-ро dependency-aware аудит кун; (9) барои docs-only commits CI trigger-ро бо paths-filter беҳтар кун, вале required checks-ро ҳеҷ гоҳ bypass накун.
+
+### [2026-12-06 01:19 Asia/Dushanbe] — Codex — SHAHRVAND 1.0.2
+
+- **Ҳолат:** Тағйироти Android, веб ва сервер барои санҷиши нашр дар main ҷамъ оварда шуданд.
+- **Натиҷа:** Нақшаи рӯз ва ҳафта, роҳнамои офлайн бо се забон, ҳисоби дақиқи TJS, сиёсати маҳаллии Health Connect ва нест кардани ҳисоб аз веб. Камера, GPS ва санҷиши ҳаракати кӯҳна аз Android хориҷ шуданд.
+- **Supabase:** Версияи 6-и `shahrvand-auth` ва индекси `20261205200319` дар лоиҳаи таъйиншуда фаъоланд.
+- **Санҷиш:** Сабти ном, ҷудоии ду ҳисоб, маблағи дақиқ, навсозӣ ва бекор кардани сессия, парол, барқарорсозӣ ва ҳазфи ҳисоб бо ҳисобҳои синтетикӣ санҷида шуданд. Версияи истеҳсолӣ нашр нашуд.
+- **Истинод:** Тағйироти Android ва веб дар commit-и ҳамин сабт ва натиҷаҳои GitHub Actions-и он пайгирӣ мешаванд.

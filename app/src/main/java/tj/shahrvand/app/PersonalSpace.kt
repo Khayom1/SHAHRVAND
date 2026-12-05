@@ -32,10 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.util.Locale
 
 private val SpaceNavy: Color @Composable get() = LocalShahrvandPalette.current.navy
@@ -67,7 +70,7 @@ data class MoneyEntry(
     val entryType: String,
     val category: String,
     val customCategory: String?,
-    val amount: Double,
+    val amount: BigDecimal,
     val comment: String?,
     val occurredOn: String
 )
@@ -124,7 +127,7 @@ private fun moneyCategoryTitle(lang: String, category: String, custom: String?):
     else source?.title(lang) ?: spaceTr(lang, "Дигар", "Другое", "Other")
 }
 
-private fun formatSomoni(value: Double): String = String.format(Locale.US, "%,.2f", value)
+private fun formatSomoni(value: BigDecimal): String = String.format(Locale.US, "%,.2f", value)
 
 object PersonalSpaceRepository {
     private val baseUrl get() = BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -243,7 +246,7 @@ object PersonalSpaceRepository {
                         entryType = item.optString("entry_type"),
                         category = item.optString("category"),
                         customCategory = item.optString("custom_category").takeIf { it.isNotBlank() && it != "null" },
-                        amount = item.optDouble("amount", 0.0),
+                        amount = item.getString("amount").toBigDecimal(),
                         comment = item.optString("comment").takeIf { it.isNotBlank() && it != "null" },
                         occurredOn = item.optString("occurred_on")
                     )
@@ -259,12 +262,12 @@ object PersonalSpaceRepository {
         entryType: String,
         category: String,
         customCategory: String?,
-        amount: Double,
+        amount: BigDecimal,
         comment: String?,
         occurredOn: String
     ) {
         require(entryType == "income" || entryType == "expense") { "Навъи амалиёт нодуруст аст." }
-        require(amount.isFinite() && amount > 0.0 && amount <= 999999999.99) { "Маблағро дуруст ворид кунед." }
+        require(amount.signum() > 0 && amount <= BigDecimal("999999999.99") && amount.scale() <= 2) { "Маблағро дуруст ворид кунед." }
         LocalDate.parse(occurredOn)
         val allowedCategories = if (entryType == "income") incomeCategories else expenseCategories
         require(category in allowedCategories.map { it.code }) { "Ин категория ба навъи интихобшуда мувофиқ нест." }
@@ -275,7 +278,7 @@ object PersonalSpaceRepository {
             .put("entry_type", entryType)
             .put("category", category)
             .put("custom_category", if (category == "other") customCategory?.trim() else JSONObject.NULL)
-            .put("amount", amount)
+            .put("amount", amount.toPlainString())
             .put("currency", "TJS")
             .put("comment", comment?.trim()?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
             .put("occurred_on", occurredOn)
@@ -291,97 +294,6 @@ object PersonalSpaceRepository {
 
     suspend fun deleteMoneyEntry(accessToken: String, id: String) {
         request("/rest/v1/shahrvand_financial_entries?id=eq.$id", "DELETE", accessToken)
-    }
-}
-
-@Composable
-fun FinanceOverviewCard(
-    language: String,
-    entries: List<MoneyEntry>,
-    onOpen: () -> Unit
-) {
-    val month = LocalDate.now().toString().take(7)
-    val income = entries.filter { it.entryType == "income" && it.occurredOn.startsWith(month) }.sumOf { it.amount }
-    val expense = entries.filter { it.entryType == "expense" && it.occurredOn.startsWith(month) }.sumOf { it.amount }
-    val balance = income - expense
-    val maxValue = maxOf(income, expense, 1.0)
-    val animatedIncome by animateFloatAsState(
-        targetValue = income.toFloat(), animationSpec = tween(850), label = "finance_income_value"
-    )
-    val animatedExpense by animateFloatAsState(
-        targetValue = expense.toFloat(), animationSpec = tween(850), label = "finance_expense_value"
-    )
-    val animatedBalance by animateFloatAsState(
-        targetValue = balance.toFloat(), animationSpec = tween(850), label = "finance_balance_value"
-    )
-    val animatedIncomeBar by animateFloatAsState(
-        targetValue = (income / maxValue).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(950), label = "finance_income_bar"
-    )
-    val animatedExpenseBar by animateFloatAsState(
-        targetValue = (expense / maxValue).toFloat().coerceIn(0f, 1f),
-        animationSpec = tween(950), label = "finance_expense_bar"
-    )
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.surface),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, SpaceBorder)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(15.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("💰", fontSize = 22.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(spaceTr(language, "Молияи ман", "Мои финансы", "My finances"),
-                    color = SpaceNavyText, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(spaceTr(language, "Тафсилот →", "Подробнее →", "Details →"),
-                    color = SpaceGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(5.dp))
-            Text(spaceTr(language, "Ҷамъбасти моҳи ҷорӣ", "Итог за текущий месяц", "This month's summary"),
-                color = SpaceMuted, fontSize = 10.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(spaceTr(language, "Даромад", "Доходы", "Income"), color = SpaceGreen, fontSize = 10.sp)
-                    Text(formatSomoni(animatedIncome.toDouble()) + " с.", color = SpaceNavyText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(spaceTr(language, "Хароҷот", "Расходы", "Expenses"), color = SpaceRed, fontSize = 10.sp)
-                    Text(formatSomoni(animatedExpense.toDouble()) + " с.", color = SpaceNavyText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(spaceTr(language, "Бақия", "Баланс", "Balance"), color = SpaceGold, fontSize = 10.sp)
-                    Text(formatSomoni(animatedBalance.toDouble()) + " с.", color = if (balance >= 0) SpaceGreen else SpaceRed,
-                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            val chartIncomeColor = SpaceGreen
-            val chartExpenseColor = SpaceRed
-            Canvas(Modifier.fillMaxWidth().height(78.dp)) {
-                val barWidth = size.width * 0.22f
-                val baseY = size.height - 4f
-                val maxHeight = size.height - 12f
-                val incomeHeight = animatedIncomeBar * maxHeight
-                val expenseHeight = animatedExpenseBar * maxHeight
-                drawRoundRect(
-                    color = chartIncomeColor,
-                    topLeft = Offset(size.width * 0.24f, baseY - incomeHeight),
-                    size = Size(barWidth, incomeHeight.coerceAtLeast(3f)),
-                    cornerRadius = CornerRadius(12f, 12f)
-                )
-                drawRoundRect(
-                    color = chartExpenseColor,
-                    topLeft = Offset(size.width * 0.61f, baseY - expenseHeight),
-                    size = Size(barWidth, expenseHeight.coerceAtLeast(3f)),
-                    cornerRadius = CornerRadius(12f, 12f)
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text("▮ " + spaceTr(language, "Даромад", "Доходы", "Income"), color = SpaceGreen, fontSize = 10.sp)
-                Text("▮ " + spaceTr(language, "Хароҷот", "Расходы", "Expenses"), color = SpaceRed, fontSize = 10.sp)
-            }
-        }
     }
 }
 
@@ -652,7 +564,8 @@ fun PersonalFinanceScreen(
     getAccessToken: suspend () -> String
 ) {
     val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var loaded by remember(userId) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
@@ -664,9 +577,12 @@ fun PersonalFinanceScreen(
         loading = true
         try {
             onEntriesChanged(PersonalSpaceRepository.fetchMoneyEntries(getAccessToken()))
+            loaded = true
             status = ""
-        } catch (error: Exception) {
-            status = error.message ?: spaceTr(language, "Маълумот бор нашуд.", "Не удалось загрузить данные.", "Could not load data.")
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            status = spaceTr(language, "Маълумоти молиявӣ бор нашуд.", "Не удалось загрузить финансовые данные.", "Could not load finance records.")
         } finally {
             loading = false
         }
@@ -674,27 +590,19 @@ fun PersonalFinanceScreen(
 
     LaunchedEffect(userId) { reload() }
 
-    val month = LocalDate.now().toString().take(7)
+    val month = YearMonth.now(ZoneId.of("Asia/Dushanbe")).toString()
     val monthly = entries.filter { it.occurredOn.startsWith(month) }
+    val monthMayBeIncomplete = entries.size >= 500 && entries.last().occurredOn.take(7) >= month
     val income = monthly.filter { it.entryType == "income" }.sumOf { it.amount }
     val expense = monthly.filter { it.entryType == "expense" }.sumOf { it.amount }
     val balance = income - expense
-    val total = maxOf(income, expense, 1.0)
-    val animatedIncome by animateFloatAsState(
-        targetValue = income.toFloat(), animationSpec = tween(850), label = "finance_total_income"
-    )
-    val animatedExpense by animateFloatAsState(
-        targetValue = expense.toFloat(), animationSpec = tween(850), label = "finance_total_expense"
-    )
-    val animatedBalance by animateFloatAsState(
-        targetValue = balance.toFloat(), animationSpec = tween(850), label = "finance_total_balance"
-    )
+    val scale = maxOf(income, expense, BigDecimal.ONE).toDouble()
     val animatedIncomeShare by animateFloatAsState(
-        targetValue = (income / total).toFloat().coerceIn(0f, 1f),
+        targetValue = (income.toDouble() / scale).toFloat(),
         animationSpec = tween(950), label = "finance_income_share"
     )
     val animatedExpenseShare by animateFloatAsState(
-        targetValue = (expense / total).toFloat().coerceIn(0f, 1f),
+        targetValue = (expense.toDouble() / scale).toFloat(),
         animationSpec = tween(950), label = "finance_expense_share"
     )
     val visibleEntries = entries.filter { filter == "all" || it.entryType == filter }
@@ -712,7 +620,7 @@ fun PersonalFinanceScreen(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Card(
+        if (loaded && !monthMayBeIncomplete) Card(
             colors = CardDefaults.cardColors(containerColor = SpaceNavy),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -721,16 +629,16 @@ fun PersonalFinanceScreen(
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text(spaceTr(language, "ҶАМЪБАСТИ МОҲ", "ИТОГО ЗА МЕСЯЦ", "MONTHLY TOTAL"),
                     color = Color(0xFFDCE6ED), fontSize = 10.sp)
-                Text(spaceTr(language, "Бақия", "Баланс", "Balance") + ": " + formatSomoni(animatedBalance.toDouble()) + " с.",
+                Text(spaceTr(language, "Бақия", "Баланс", "Balance") + ": " + formatSomoni(balance) + " с.",
                     color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(spaceTr(language, "Даромад", "Доходы", "Income"), color = Color(0xFFB7E1D2), fontSize = 10.sp)
-                        Text(formatSomoni(animatedIncome.toDouble()) + " с.", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(formatSomoni(income) + " с.", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(spaceTr(language, "Хароҷот", "Расходы", "Expenses"), color = Color(0xFFFFC7BC), fontSize = 10.sp)
-                        Text(formatSomoni(animatedExpense.toDouble()) + " с.", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(formatSomoni(expense) + " с.", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(7.dp))
@@ -769,6 +677,10 @@ fun PersonalFinanceScreen(
                 }
             }
         }
+        if (monthMayBeIncomplete) Text(spaceTr(language,
+            "Рӯйхат 500 сабти охирро нишон медиҳад. Ҷамъбасти ин моҳ пурра дастрас нест.",
+            "Показаны последние 500 записей. Полный итог за этот месяц недоступен.",
+            "Showing the latest 500 records. The complete monthly total is unavailable."), color = SpaceMuted)
         Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("all", "income", "expense").forEach { value ->
                 FilterChip(selected = filter == value, onClick = { filter = value }, label = {
@@ -784,6 +696,10 @@ fun PersonalFinanceScreen(
         if (loading) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = SpaceNavy)
+            }
+        } else if (!loaded) {
+            OutlinedButton(onClick = { scope.launch { reload() } }) {
+                Text(spaceTr(language, "Дубора бор кардан", "Загрузить снова", "Retry"))
             }
         } else if (visibleEntries.isEmpty()) {
             Card(
@@ -845,9 +761,9 @@ fun PersonalFinanceScreen(
         var entryType by remember(editing?.id) { mutableStateOf(editing?.entryType ?: "expense") }
         var category by remember(editing?.id) { mutableStateOf(editing?.category ?: "transport") }
         var customCategory by remember(editing?.id) { mutableStateOf(editing?.customCategory ?: "") }
-        var amountText by remember(editing?.id) { mutableStateOf(editing?.amount?.let { formatSomoni(it).replace(",", "") } ?: "") }
+        var amountText by remember(editing?.id) { mutableStateOf(editing?.amount?.toPlainString() ?: "") }
         var comment by remember(editing?.id) { mutableStateOf(editing?.comment ?: "") }
-        var occurredOn by remember(editing?.id) { mutableStateOf(editing?.occurredOn ?: LocalDate.now().toString()) }
+        var occurredOn by remember(editing?.id) { mutableStateOf(editing?.occurredOn ?: LocalDate.now(ZoneId.of("Asia/Dushanbe")).toString()) }
         var localError by remember { mutableStateOf("") }
         val categories = if (entryType == "income") incomeCategories else expenseCategories
         AlertDialog(
@@ -865,7 +781,7 @@ fun PersonalFinanceScreen(
                     OutlinedTextField(
                         value = amountText,
                         onValueChange = { value ->
-                            if (value.matches(Regex("^\\d{0,9}(\\.\\d{0,2})?$"))) amountText = value
+                            if (value.matches(Regex("^[0-9]{0,9}([.,][0-9]{0,2})?$"))) amountText = value
                         },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -908,7 +824,7 @@ fun PersonalFinanceScreen(
                         saving = true
                         localError = ""
                         try {
-                            val amount = amountText.replace(",", ".").toDoubleOrNull()
+                            val amount = amountText.replace(',', '.').toBigDecimalOrNull()
                                 ?: throw IllegalArgumentException(spaceTr(language, "Маблағро дуруст навис.", "Укажи корректную сумму.", "Enter a valid amount."))
                             PersonalSpaceRepository.saveMoneyEntry(
                                 getAccessToken(), userId, editing?.id, entryType, category,

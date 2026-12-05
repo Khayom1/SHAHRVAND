@@ -6,4 +6,4 @@
 -renamesourcefileattribute SourceFile
 
 # Do not add broad package keep-rules: R8 must be able to remove only code
-# proven unreachable. ML Kit / CameraX consumer rules are supplied by their AARs.
+# proven unreachable.

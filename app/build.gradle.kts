@@ -12,8 +12,8 @@ android {
         applicationId = "tj.shahrvand.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://midxfxdrzxmlwuphdpeq.supabase.co\"")
@@ -37,6 +37,8 @@ android {
             dimension = "distribution"
         }
     }
+
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("site/privacy"))
 
     buildFeatures {
         compose = true
@@ -62,19 +64,11 @@ android {
             )
         }
 
-        // Installable, debug-signed ARM64 build with the same R8/resource
-        // shrinking pipeline as release. Debuggability is retained for testing.
+        // Installable test artifact using release optimization and the Android debug certificate.
         create("optimized") {
-            initWith(getByName("debug"))
-            isDebuggable = true
-            isMinifyEnabled = true
-            isShrinkResources = true
+            initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-            matchingFallbacks += listOf("debug")
+            matchingFallbacks += listOf("release")
         }
     }
 
@@ -94,11 +88,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("androidx.camera:camera-camera2:1.7.0")
-    implementation("androidx.camera:camera-lifecycle:1.7.0")
-    implementation("androidx.camera:camera-view:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
-    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
     implementation("androidx.health.connect:connect-client:1.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

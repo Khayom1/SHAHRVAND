@@ -1,10 +1,13 @@
 package tj.shahrvand.app
 
+import android.app.DatePickerDialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -20,23 +23,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-private fun lt(l:String,t:String,r:String,e:String)=when(l){"ru"->r;"en"->e;else->t}
+internal fun lt(l:String,t:String,r:String,e:String)=when(l){"ru"->r;"en"->e;else->t}
 
 internal fun localToolsPrefs(context:Context, userId:String?):SharedPreferences =
     context.getSharedPreferences("shahrvand_tools_"+(userId?.takeIf{it.isNotBlank()} ?: "guest"),Context.MODE_PRIVATE)
 
-private data class LocalItem(val id:String,val title:String,val done:Boolean=false,val price:String="")
+private data class LocalItem(
+    val id: String,
+    val title: String,
+    val done: Boolean = false,
+    val price: String = "",
+    val due: LocalDate? = null,
+    val priority: Boolean = false
+)
 private fun loadItems(p:SharedPreferences,key:String):List<LocalItem> = runCatching {
     val array=JSONArray(p.getString(key,"[]") ?: "[]")
     buildList {
@@ -44,19 +60,31 @@ private fun loadItems(p:SharedPreferences,key:String):List<LocalItem> = runCatch
             val o=array.optJSONObject(i) ?: continue
             val id=o.optString("id")
             val title=o.optString("title").take(120)
-            if(id.isNotBlank() && title.isNotBlank()) add(LocalItem(id,title,o.optBoolean("done"),o.optString("price")))
+            if (id.isNotBlank() && title.isNotBlank()) {
+                add(LocalItem(id, title, o.optBoolean("done"), o.optString("price"),
+                    LocalToolRules.parsePlannerDate(o.optString("due")), o.optBoolean("priority")))
+            }
         }
     }
 }.getOrDefault(emptyList())
 private fun saveItems(p:SharedPreferences,key:String,items:List<LocalItem>){
     val array=JSONArray()
-    items.forEach{array.put(JSONObject().put("id",it.id).put("title",it.title).put("done",it.done).put("price",it.price))}
+    items.forEach { item ->
+        array.put(JSONObject().put("id", item.id).put("title", item.title).put("done", item.done)
+            .put("price", item.price).put("due", item.due?.toString()).put("priority", item.priority))
+    }
     p.edit().putString(key,array.toString()).apply()
 }
 
 @Composable
-internal fun LocalLifeHub(language:String,prefs:SharedPreferences,onBack:()->Unit,onSleep:(()->Unit)?=null){
-    var page by remember { mutableStateOf("home") }
+internal fun LocalLifeHub(
+    language: String,
+    prefs: SharedPreferences,
+    onBack: () -> Unit,
+    onSleep: (() -> Unit)? = null,
+    initialPage: String = "home"
+) {
+    var page by rememberSaveable { mutableStateOf(initialPage) }
     BackHandler { if(page=="home") onBack() else page="home" }
     val palette=LocalShahrvandPalette.current
     Column(Modifier.fillMaxSize().shahrvandCanvas().padding(horizontal=16.dp,vertical=10.dp)){
@@ -72,17 +100,22 @@ internal fun LocalLifeHub(language:String,prefs:SharedPreferences,onBack:()->Uni
             "compare" -> UnitPriceScreen(language)
             "calendar" -> CalendarHandoffScreen(language)
             "wellbeing" -> LocalWellbeingScreen(language,onSleep)
+            "guides" -> EverydayGuidesScreen(language)
             else -> {
                 var clear by remember{mutableStateOf(false)}
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(lt(language,"Рӯзгори ман","Мой день","My everyday life"),fontSize=28.sp,fontWeight=FontWeight.Bold,color=palette.ink)
                     Text(lt(language,"Корҳои воқеӣ, бе интернет ва бе рақобат.","Практические дела без интернета и соревнований.","Practical tools without internet or competition."),color=palette.muted)
-                    LocalToolCard("🗓",lt(language,"Нақшаи рӯз","План дня","Daily planner"),lt(language,"Рӯйхати корҳо, анҷом ва идомаи онҳо.","Список дел с отметками выполнения.","Create and complete your own tasks.")){page="plan"}
+                    LocalToolCard("🗓",lt(language,"Нақшаи рӯз ва ҳафта","План дня и недели","Day and week planner"),lt(language,"Рӯйхати корҳо бо сана ва афзалият.","Список дел со сроками и приоритетами.","Organize tasks by date and priority.")){page="plan"}
                     LocalToolCard("🛒",lt(language,"Рӯйхати харид","Список покупок","Shopping list"),lt(language,"Маблағи тахминӣ бо сомонӣ ва муқоиса бо буҷа.","Примерная сумма в сомони и сравнение с бюджетом.","Estimated total in somoni and budget comparison.")){page="shop"}
                     LocalToolCard("⚖️",lt(language,"Муқоисаи нарх","Сравнение цен","Unit price comparison"),lt(language,"Ду нархро барои як воҳиди баробар муқоиса кун.","Сравни стоимость одинаковой единицы товара.","Compare prices per equal unit.")){page="compare"}
                     LocalToolCard("📅",lt(language,"Вохӯрӣ ва муҳлат","Встреча и срок","Appointments and deadlines"),lt(language,"Рӯйдодро дар тақвими телефон кушо ва худат сабт кун.","Открой событие в календаре и сохрани его сам.","Open an event in your calendar and save it yourself.")){page="calendar"}
                     LocalToolCard("⏳",lt(language,"Вақти диққат","Время концентрации","Focus time"),lt(language,"Таймери ихтиёрӣ барои дарс ё кори ором.","Добровольный таймер для учёбы или спокойной работы.","An optional timer for study or calm work.")){page="focus"}
                     LocalToolCard("🌿",lt(language,"Саломатӣ ва истироҳат","Самочувствие и отдых","Wellbeing and rest"),lt(language,"Маслиҳатҳои одии рӯзгор, бе хол ва ташхис.","Простые советы без баллов и диагнозов.","Gentle everyday guidance, no scores or diagnoses.")){page="wellbeing"}
+                    LocalToolCard("📖", lt(language, "Дониши рӯзгор", "Практические памятки", "Everyday guides"),
+                        lt(language, "Буҷа, амнияти рақамӣ ва омодагӣ ба фаслҳо.",
+                            "Бюджет, цифровая безопасность и подготовка к сезону.",
+                            "Budgeting, digital safety and seasonal planning.")) { page = "guides" }
                     Text(lt(language,"Нақшаҳо ва харидҳо дар хотираи хусусии ҳамин телефон мемонанд. Маълумот ҳамоҳанг намешавад. Дар телефони муштарак маълумоти ҳассос нанависед.","Планы и покупки остаются в приватной памяти телефона, без синхронизации. Не записывайте чувствительные данные на общем устройстве.","Plans and shopping lists stay in private device storage, without sync. Avoid sensitive entries on shared devices."),fontSize=12.sp,color=palette.muted)
                     OutlinedButton(onClick={clear=true}){Text(lt(language,"Пок кардани маълумоти маҳаллӣ","Очистить локальные данные","Clear local data"))}
                     if(clear) AlertDialog(onDismissRequest={clear=false},title={Text(lt(language,"Пок кунем?","Очистить?","Clear data?"))},
@@ -111,19 +144,50 @@ private fun LocalToolCard(icon:String,title:String,description:String,onClick:()
 }
 @Composable
 private fun LocalListScreen(l:String,prefs:SharedPreferences,shopping:Boolean){
+    val context = LocalContext.current
+    val today = LocalDate.now(ZoneId.of("Asia/Dushanbe"))
     val key=if(shopping)"shopping" else "planner"
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var filter by rememberSaveable { mutableStateOf("all") }
+    var due by rememberSaveable { mutableStateOf<String?>(null) }
+    var priority by rememberSaveable { mutableStateOf(false) }
     var entries by remember(prefs,key){mutableStateOf(loadItems(prefs,key))}
-    var title by remember{mutableStateOf("")}
-    var price by remember{mutableStateOf("")}
+    var title by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
     var budget by remember(prefs){mutableStateOf(prefs.getString("shopping_budget","") ?: "")}
     var error by remember{mutableStateOf(false)}
-    var editing by remember{mutableStateOf<String?>(null)}
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    fun resetEditor() {
+        editing = null
+        title = ""
+        price = ""
+        due = null
+        priority = false
+        error = false
+    }
+    val visibleEntries = if (shopping) entries else entries
+        .filter { LocalToolRules.matchesPlannerFilter(it.due, it.done, today, filter) }
+        .sortedWith(compareBy<LocalItem> { it.done }
+            .thenByDescending { it.priority }.thenBy { it.due ?: LocalDate.MAX })
     fun update(v:List<LocalItem>){entries=v;saveItems(prefs,key,v)}
     val p=LocalShahrvandPalette.current
-    LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)){
+    LazyColumn(Modifier.fillMaxSize().testTag("local-list"),state=listState,verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)){
         item{
-            Text(if(shopping)lt(l,"Рӯйхати харид","Список покупок","Shopping list") else lt(l,"Нақшаи рӯз","План дня","Daily planner"),fontSize=24.sp,fontWeight=FontWeight.Bold,color=p.ink)
+            Text(if(shopping)lt(l,"Рӯйхати харид","Список покупок","Shopping list") else lt(l,"Нақшаи рӯз ва ҳафта","План дня и недели","Day and week planner"),fontSize=24.sp,fontWeight=FontWeight.Bold,color=p.ink)
             Text(if(shopping)lt(l,"Нархҳоро худат ворид мекунӣ. Инҳо нархи бозори зинда нестанд.","Цены вводишь сам. Это не текущие рыночные цены.","Enter your own prices; these are not live market prices.") else lt(l,"Корҳои худро илова кун. Рӯйхат то пок кардан нигоҳ дошта мешавад.","Добавь свои дела. Список сохраняется до удаления.","Add your own tasks. The list stays until you delete entries."),color=p.muted,fontSize=12.sp)
+        }
+        if (!shopping) item {
+            val filters = listOf(
+                "all" to lt(l, "Ҳама", "Все", "All"),
+                "today" to lt(l, "Имрӯз", "Сегодня", "Today"),
+                "week" to lt(l, "7 рӯз", "7 дней", "7 days")
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                filters.forEach { (key, label) ->
+                    FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) })
+                }
+            }
         }
         if(shopping)item{
             Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth()){
@@ -143,41 +207,111 @@ private fun LocalListScreen(l:String,prefs:SharedPreferences,shopping:Boolean){
         item{
             OutlinedTextField(title,{title=it.take(120);error=false},Modifier.fillMaxWidth(),singleLine=true,label={Text(if(shopping)lt(l,"Маҳсулот","Товар","Item") else lt(l,"Кор","Дело","Task"))})
             if(shopping)OutlinedTextField(price,{price=it.take(12);error=false},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Нархи умумӣ (сомонӣ)","Общая цена (сомони)","Total price (somoni)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),isError=price.isNotBlank() && LocalToolRules.money(price)==null)
+            if (!shopping) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = {
+                        val selected = due?.let(LocalDate::parse) ?: today
+                        DatePickerDialog(context, { _, year, month, day ->
+                            due = LocalDate.of(year, month + 1, day).toString()
+                        }, selected.year, selected.monthValue - 1, selected.dayOfMonth).show()
+                    }) { Text(due ?: lt(l, "Сана (ихтиёрӣ)", "Срок (необязательно)", "Due date (optional)")) }
+                    if (due != null) TextButton(onClick = { due = null }) {
+                        Text(lt(l, "Бе сана", "Без срока", "Clear date"))
+                    }
+                }
+                Row(Modifier.selectable(selected = priority, onClick = { priority = !priority }, role = Role.Checkbox)
+                    .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = priority, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
+                    Text(lt(l, "Муҳим", "Важное", "Priority"))
+                }
+            }
             if(error)Text(lt(l,"Ном ва маблағи дурустро ворид кун. Ҳадди рӯйхат 100 адад.","Введи название и корректную сумму. Лимит — 100 записей.","Enter a name and valid amount. Limit: 100 entries."),color=MaterialTheme.colorScheme.error,fontSize=12.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Button(onClick={
                     if(title.isBlank() || (shopping && price.isNotBlank() && LocalToolRules.money(price)==null) || (editing==null && entries.size>=100))error=true
                     else {
                         val edit=editing
-                        val value=LocalItem(edit ?: UUID.randomUUID().toString(),title.trim(),entries.find{it.id==edit}?.done ?: false,if(shopping)LocalToolRules.money(price)?.toPlainString().orEmpty() else "")
+                        val value = LocalItem(
+                            edit ?: UUID.randomUUID().toString(), title.trim(),
+                            entries.find { it.id == edit }?.done ?: false,
+                            if (shopping) LocalToolRules.money(price)?.toPlainString().orEmpty() else "",
+                            LocalToolRules.parsePlannerDate(due.orEmpty()), priority
+                        )
                         update(if(edit==null)entries+value else entries.map{if(it.id==edit)value else it})
-                        title="";price="";editing=null;error=false
+                        resetEditor()
                     }
                 }){Text(if(editing==null)lt(l,"Илова кардан","Добавить","Add") else lt(l,"Сабт кардан","Сохранить","Save"))}
-                if(editing!=null)TextButton(onClick={editing=null;title="";price="";error=false}){Text(lt(l,"Бекор","Отмена","Cancel"))}
+                if(editing!=null)TextButton(onClick=::resetEditor){Text(lt(l,"Бекор","Отмена","Cancel"))}
             }
             Text(lt(l,"Анҷомшуда: ","Выполнено: ","Completed: ")+entries.count{it.done}+"/"+entries.size,color=p.muted,fontSize=12.sp)
         }
-        items(entries,key={it.id}){entry->
+        if (visibleEntries.isEmpty() && entries.isNotEmpty()) item {
+            Text(lt(l, "Барои ин давра коре нест.", "На этот период дел нет.", "No tasks in this period."), color = p.muted)
+        }
+        items(visibleEntries,key={it.id}){entry->
             Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(8.dp)){
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Checkbox(checked=entry.done,onCheckedChange={done->update(entries.map{if(it.id==entry.id)it.copy(done=done) else it})})
+                        Checkbox(checked=entry.done,onCheckedChange={done->update(entries.map{if(it.id==entry.id)it.copy(done=done) else it})},
+                            modifier = Modifier.semantics { contentDescription = entry.title })
                         Column(Modifier.weight(1f)){
                             Text(entry.title,color=p.ink,fontWeight=FontWeight.Medium)
                             if(shopping && entry.price.isNotBlank())Text(entry.price+" TJS",color=p.muted,fontSize=12.sp)
+                            if (entry.priority) Text(lt(l, "Муҳим", "Важное", "Priority"), color = p.navyText)
+                            entry.due?.let { date ->
+                                val overdue = !entry.done && date.isBefore(today)
+                                val text = if (overdue) lt(l, "Муҳлат гузашт", "Просрочено", "Overdue") + " · " else ""
+                                Text(text + date.toString(), color = if (overdue) p.danger else p.muted, fontSize = 12.sp)
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-                        TextButton(onClick={editing=entry.id;title=entry.title;price=entry.price;error=false}){Text(lt(l,"Тағйир","Изменить","Edit"))}
-                        TextButton(onClick={update(entries.filter{it.id!=entry.id});if(editing==entry.id){editing=null;title="";price=""}}){Text(lt(l,"Нест кардан","Удалить","Delete"))}
+                        TextButton(onClick = {
+                            editing = entry.id
+                            title = entry.title
+                            price = entry.price
+                            due = entry.due?.toString()
+                            priority = entry.priority
+                            error = false
+                            scope.launch { listState.animateScrollToItem(0) }
+                        }){Text(lt(l,"Тағйир","Изменить","Edit"))}
+                        TextButton(onClick={update(entries.filter{it.id!=entry.id});if (editing == entry.id) resetEditor()}){Text(lt(l,"Нест кардан","Удалить","Delete"))}
                     }
                 }
             }
         }
-        if(entries.any{it.done})item{OutlinedButton(onClick={update(entries.filterNot{it.done});editing=null;title="";price=""}){Text(lt(l,"Пок кардани анҷомшудаҳо","Убрать выполненные","Clear completed"))}}
+        if(entries.any{it.done})item{OutlinedButton(onClick={update(entries.filterNot{it.done});resetEditor()}){Text(lt(l,"Пок кардани анҷомшудаҳо","Убрать выполненные","Clear completed"))}}
     }
 }
+@Composable
+internal fun PlannerTodayCard(language: String, prefs: SharedPreferences, today: LocalDate, onOpen: () -> Unit) {
+    val pending = remember(prefs, today) {
+        loadItems(prefs, "planner").filter { !it.done && it.due?.let { date -> date <= today } == true }
+            .sortedWith(compareByDescending<LocalItem> { it.priority }.thenBy { it.due })
+    }
+    val palette = LocalShahrvandPalette.current
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = palette.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(lt(language, "Нақшаи имрӯз", "План на сегодня", "Today's plan"),
+                color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (pending.isEmpty()) {
+                Text(lt(language, "Кори муҳлатдор нест. Кори нав илова кунед.",
+                    "Дел со сроком нет. Добавьте новое дело.", "No tasks due. Add a task."), color = palette.muted)
+            } else {
+                pending.take(3).forEach { entry ->
+                    val marker = if (entry.priority) "★ " else ""
+                    Text(marker + entry.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = palette.ink)
+                }
+                if (pending.size > 3) Text(lt(language, "Боз ", "Ещё ", "More: ") + (pending.size - 3),
+                    color = palette.muted)
+            }
+            Text(lt(language, "Кушодани нақша", "Открыть план", "Open planner"), color = palette.navyText)
+        }
+    }
+}
+
 @Composable
 private fun LocalFocusScreen(l:String){
     var minutes by remember{mutableIntStateOf(10)}

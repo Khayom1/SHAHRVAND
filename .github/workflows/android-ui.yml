@@ -46,11 +46,11 @@ jobs:
           grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
           ! grep -E 'putString\("(access_token|refresh_token)"' app/src/main/java/tj/shahrvand/app/MainActivity.kt
-      - name: Run unit tests and compile Android
-        run: gradle :app:testPlayDebugUnitTest :app:compilePlayDebugKotlin
+      - name: Run unit tests, compile Android and check lint
+        run: gradle :app:testPlayDebugUnitTest :app:compilePlayDebugKotlin :app:lintPlayDebug
       - name: Test backend account lifecycle
         run: node scripts/backend-smoke.mjs
-      - name: Run Compose auth accessibility smoke tests
+      - name: Run Compose account and offline planner smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub-hosted runners may not expose KVM. The emulator requires this

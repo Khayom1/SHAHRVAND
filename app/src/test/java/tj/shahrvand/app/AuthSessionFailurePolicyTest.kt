@@ -14,6 +14,7 @@ class AuthSessionFailurePolicyTest {
         assertTrue(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(400, "refresh_token_not_found", "missing")))
         assertTrue(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(401, "refresh_token_already_used", "rotated token")))
 
+        assertTrue(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(403, "session_not_found", "")))
         assertFalse(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(401, "", "unauthorized without a token error code")))
         assertFalse(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(401, "invalid_api_key", "project configuration error")))
         assertFalse(AuthSessionFailurePolicy.shouldClearSession(AuthHttpException(400, "invalid_request", "bad request")))

@@ -69,13 +69,15 @@ internal object AuthSessionFailurePolicy {
         "invalid_grant",
         "refresh_token_not_found",
         "refresh_token_already_used",
-        "invalid_refresh_token"
+        "invalid_refresh_token",
+        "session_expired",
+        "session_not_found"
     )
 
     fun shouldClearSession(error: Throwable): Boolean = when (error) {
         is MissingAuthSessionException -> true
         is AuthHttpException -> {
-            error.statusCode in setOf(400, 401) &&
+            error.statusCode in setOf(400, 401, 403) &&
                 error.errorCode.trim().lowercase(java.util.Locale.ROOT) in terminalRefreshErrors
         }
         else -> false
@@ -200,6 +202,13 @@ object SupabaseAuthRepository {
                 throw IllegalStateException(humanError(response.optString("error")))
             }
         }.onFailure { Log.w(TAG, "Password change failed", it) }
+    }
+
+    suspend fun signOut(token: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            request("/auth/v1/logout?scope=local", "POST", null, accessToken = token)
+            Unit
+        }
     }
 
     suspend fun deleteAccount(token: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {

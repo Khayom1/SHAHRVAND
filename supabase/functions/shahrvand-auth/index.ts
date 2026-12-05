@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
           email: user.email,
           password: currentPassword,
         });
-        if (verifyError || !verified.user) {
+        if (verifyError || verified.user?.id !== user.id || !verified.session) {
           return json({ error: "INVALID_CURRENT_PASSWORD" }, 401, origin);
         }
 
@@ -167,10 +167,12 @@ Deno.serve(async (req: Request) => {
           password: newPassword,
         });
         if (passwordError) {
-          console.error("Password update failed:", passwordError.message);
+          await publicClient.auth.signOut({ scope: "local" });
+          console.error("Password update failed:", passwordError.code);
           return json({ error: "PASSWORD_UPDATE_FAILED" }, 500, origin);
         }
-        return json({ ok: true }, 200, origin);
+        // Auth revokes every session within its admin password update.
+        return json({ ok: true, sessions_revoked: true }, 200, origin);
       }
 
       const firstName = input.first_name;
@@ -197,7 +199,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "PROFILE_UPDATE_FAILED" }, 404, origin);
       }
 
-      // Age determines the public competition band. It cannot be edited after registration.
+      // Keep the registered age immutable for the adult-account eligibility check.
       if (age !== currentProfile.age) {
         return json({ error: "AGE_CHANGE_NOT_ALLOWED" }, 403, origin);
       }
@@ -319,10 +321,6 @@ Deno.serve(async (req: Request) => {
       if (consumeError || consumed !== true) return json({error:"INVALID_RECOVERY"},401,origin);
       const {error: updateError} = await admin.auth.admin.updateUserById(profile.id,{password});
       if (updateError) return json({error:"RECOVERY_FAILED"},503,origin);
-      const {data: signed,error: signError} = await publicClient.auth.signInWithPassword({email,password});
-      if (signError || !signed.session || signed.user?.id !== profile.id) return json({error:"RECOVERY_FAILED"},503,origin);
-      const {error: revokeError} = await admin.auth.admin.signOut(signed.session.access_token,"global");
-      if (revokeError) return json({error:"RECOVERY_FAILED"},503,origin);
       return json({ok:true},200,origin);
     }
 

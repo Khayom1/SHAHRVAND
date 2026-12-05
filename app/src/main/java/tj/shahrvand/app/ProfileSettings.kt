@@ -461,7 +461,10 @@ internal fun ShahrvandSettingsDialog(
     onFontFamily: (String) -> Unit,
     onThemeMode: (String) -> Unit,
     onProfileSaved: (ShahrvandProfile) -> Unit,
-    onSignOut: () -> Unit,
+    onSignOut: suspend () -> Unit,
+    onLocalSignOut: () -> Unit,
+    onAccountDeleted: () -> Unit,
+    onPasswordChanged: () -> Unit,
     onClearLocalProgress: () -> Unit
 ) {
     var editedFirstName by remember(firstName) { mutableStateOf(firstName) }
@@ -476,6 +479,8 @@ internal fun ShahrvandSettingsDialog(
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var accountAction by remember { mutableStateOf("") }
+    var signingOut by remember { mutableStateOf(false) }
+    var signOutError by remember { mutableStateOf(false) }
     var actionPassword by remember { mutableStateOf("") }
     var actionBusy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf("") }
@@ -665,9 +670,7 @@ internal fun ShahrvandSettingsDialog(
                                         currentPassword = ""
                                         newPassword = ""
                                         confirmPassword = ""
-                                        message = profileTr(language, "Парол бомуваффақият иваз шуд.",
-                                            "Пароль успешно изменён.", "Password changed successfully.")
-                                        messageIsError = false
+                                        onPasswordChanged()
                                     }.onFailure {
                                         message = it.message ?: profileTr(language, "Парол иваз нашуд.",
                                             "Не удалось изменить пароль.", "Could not change password.")
@@ -811,7 +814,7 @@ internal fun ShahrvandSettingsDialog(
                         Text(profileTr(language,"Нест кардани ҳисоб ва маълумот","Удалить аккаунт и данные","Delete account and data"))
                     }
                     OutlinedButton(
-                        onClick = { showSignOutConfirm = true },
+                        onClick = { signOutError = false; showSignOutConfirm = true },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -831,7 +834,7 @@ internal fun ShahrvandSettingsDialog(
             title = { Text(if (deleting) profileTr(language,"Ҳисобро пурра нест кунем?","Удалить аккаунт навсегда?","Permanently delete account?") else profileTr(language,"Рамзи яккаратаи барқарорсозӣ","Одноразовый код восстановления","One-time recovery code")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (deleting) profileTr(language,"Ҳисоб, ёддоштҳо, молия ва натиҷаҳо аз сервер нест мешаванд. Ин амал баргардонида намешавад.","Аккаунт, заметки, финансы и результаты будут удалены с сервера без возможности отмены.","Account, notes, finances and results will be deleted from the server. This cannot be undone.")
+                    Text(if (deleting) profileTr(language,"Ҳисоб, ёддоштҳо, молия ва натиҷаҳо аз сервер, нақша ва харидҳои ин ҳисоб аз дастгоҳ пок мешаванд. Ин амалро баргардондан мумкин нест.","Аккаунт, заметки, финансы и результаты будут удалены с сервера, а планы и покупки этого аккаунта — с устройства. Это действие необратимо.","Your account, notes, finances and results will be erased from the server, and this account’s plans and shopping list will be removed from this device. This cannot be undone.")
                     else profileTr(language,"Рамзро дар ҷои бехатар нигоҳ дор. Рамзи нав рамзи пешинаро бекор мекунад. Ба касе нафирист.","Храни код в безопасном месте. Новый код отменяет прежний. Никому не отправляй.","Keep the code somewhere safe. A new code replaces the old one. Never share it."))
                     if (recoveryCode.isNotBlank()) {
                         androidx.compose.foundation.text.selection.SelectionContainer { Text(recoveryCode.chunked(8).joinToString("-"),fontWeight=FontWeight.Bold) }
@@ -847,7 +850,7 @@ internal fun ShahrvandSettingsDialog(
                         try {
                             if(deleting) {
                                 SupabaseAuthRepository.deleteAccount(getAccessToken(),actionPassword).getOrThrow()
-                                accountAction="";actionPassword="";onSignOut()
+                                accountAction = ""; actionPassword = ""; onAccountDeleted()
                             } else {
                                 recoveryCode=SupabaseAuthRepository.createRecoveryCode(getAccessToken(),actionPassword).getOrThrow()
                                 actionPassword=""
@@ -863,18 +866,46 @@ internal fun ShahrvandSettingsDialog(
 
     if (showSignOutConfirm) {
         AlertDialog(
-            onDismissRequest = { showSignOutConfirm = false },
+            onDismissRequest = { if (!signingOut) showSignOutConfirm = false },
             title = { Text(profileTr(language, "Аз ҳисоб бароем?", "Выйти из аккаунта?", "Sign out?")) },
-            text = { Text(profileTr(language, "Барои истифодаи дубора бо логин ва парол ворид шав. Нақша ва рӯйхати хариди маҳаллии ин ҳисоб пок мешаванд.",
-                "Для следующего входа нужны логин и пароль. Локальные планы и покупки этого аккаунта будут удалены.",
-                "You will need your username and password to sign in again. Local planner and shopping data for this account will be cleared.")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(profileTr(language,
+                        "Сессияи ҳамин дастгоҳ баста мешавад. Нақша ва харид пас аз воридшавӣ ба ҳамин ҳисоб дастрас мемонанд.",
+                        "Сессия этого устройства завершится. Планы и покупки будут доступны после входа в этот же аккаунт.",
+                        "This device’s session will end. Your planner and shopping list will be available after signing into the same account."))
+                    if (signOutError) {
+                        Text(profileTr(language,
+                            "Сервер сессияро тасдиқ накард. Дубора кӯшиш кунед ё танҳо аз дастгоҳ бароед.",
+                            "Сервер не подтвердил завершение сессии. Повторите попытку или выйдите только на устройстве.",
+                            "The server did not confirm sign-out. Retry or sign out on this device only."), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onLocalSignOut, enabled = !signingOut) {
+                            Text(profileTr(language, "Танҳо аз дастгоҳ баромадан", "Выйти только на устройстве", "Sign out on this device only"))
+                        }
+                    }
+                    if (signingOut) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
             confirmButton = {
-                TextButton(onClick = onSignOut) {
+                TextButton(enabled = !signingOut, onClick = {
+                    signingOut = true
+                    scope.launch {
+                        try {
+                            onSignOut()
+                        } catch (error: kotlinx.coroutines.CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            signOutError = true
+                        } finally {
+                            signingOut = false
+                        }
+                    }
+                }) {
                     Text(profileTr(language, "Баромадан", "Выйти", "Sign out"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutConfirm = false }) {
+                TextButton(enabled = !signingOut, onClick = { showSignOutConfirm = false }) {
                     Text(profileTr(language, "Бекор", "Отмена", "Cancel"))
                 }
             }

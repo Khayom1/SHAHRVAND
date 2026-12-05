@@ -2,6 +2,7 @@ package tj.shahrvand.app
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 
 class LocalToolRulesTest {
  @Test fun acceptsSomoniAndDiram() {
@@ -28,5 +29,15 @@ class LocalToolRulesTest {
    assertEquals("10:00",LocalToolRules.clock(600))
    assertEquals("00:00",LocalToolRules.clock(-1))
    assertEquals("01:05",LocalToolRules.clock(65))
+ }
+ @Test fun plannerFiltersIncludeOverdueOpenTasksAndIncludeSevenDays() {
+   val today = LocalDate.of(2026, 12, 6)
+   assertTrue(LocalToolRules.matchesPlannerFilter(today.minusDays(1), false, today, "today"))
+   assertFalse(LocalToolRules.matchesPlannerFilter(today.minusDays(1), true, today, "today"))
+   assertTrue(LocalToolRules.matchesPlannerFilter(today.plusDays(6), false, today, "week"))
+   assertFalse(LocalToolRules.matchesPlannerFilter(today.plusDays(7), false, today, "week"))
+   assertTrue(LocalToolRules.matchesPlannerFilter(null, false, today, "all"))
+   assertFalse(LocalToolRules.matchesPlannerFilter(null, false, today, "today"))
+   assertNull(LocalToolRules.parsePlannerDate("2026-02-30"))
  }
 }

@@ -3,8 +3,13 @@ package tj.shahrvand.app
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -26,5 +31,24 @@ class MainActivityUiTest {
         composeRule.onNodeWithText("Ном").assertDoesNotExist()
         composeRule.onNodeWithText("Логин").assertIsDisplayed()
         composeRule.onNodeWithText("Парол").assertIsDisplayed()
+    }
+    @Test
+    fun guestPlannerRetainsAnEntryWhenReopened() {
+        val task = "Санҷиши маҳаллӣ"
+        composeRule.onNodeWithText("Бе ҳисоб истифода баред").performScrollTo().performClick()
+        composeRule.onNodeWithText("Рӯзгори ман · абзорҳои офлайн").performClick()
+        composeRule.onNodeWithText("Нақшаи рӯз ва ҳафта").performScrollTo().performClick()
+        composeRule.onNodeWithText("Кор").performTextInput(task)
+        composeRule.onNodeWithText("Илова кардан").performScrollTo().performClick()
+        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        composeRule.onNodeWithText(task).assertIsDisplayed()
+
+        composeRule.onNodeWithText("‹ Бозгашт").performClick()
+        composeRule.onNodeWithText("Нақшаи рӯз ва ҳафта").performScrollTo().performClick()
+        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        composeRule.onNodeWithText(task).assertIsDisplayed()
+        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText("Нест кардан"))
+        composeRule.onNodeWithText("Нест кардан").performClick()
+        composeRule.onNodeWithText(task).assertDoesNotExist()
     }
 }

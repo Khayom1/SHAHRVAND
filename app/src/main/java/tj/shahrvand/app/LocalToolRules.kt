@@ -2,6 +2,8 @@ package tj.shahrvand.app
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 internal object LocalToolRules {
     fun money(value: String): BigDecimal? {
@@ -30,6 +32,19 @@ internal object LocalToolRules {
         val bsize=quantity(bq) ?: return null
         return ap.multiply(bsize).compareTo(bp.multiply(asize)).coerceIn(-1,1)
     }
+    fun parsePlannerDate(value: String): LocalDate? = try {
+        LocalDate.parse(value)
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
+    fun matchesPlannerFilter(due: LocalDate?, done: Boolean, today: LocalDate, filter: String): Boolean =
+        when (filter) {
+            "today" -> due == today || (!done && due != null && due < today)
+            "week" -> due != null && due <= today.plusDays(6) && (!done || due >= today)
+            else -> true
+        }
+
     fun clock(seconds: Long): String {
         val safe = seconds.coerceAtLeast(0)
         return "%02d:%02d".format(java.util.Locale.ROOT, safe / 60, safe % 60)

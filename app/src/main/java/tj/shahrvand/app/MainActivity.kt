@@ -5,9 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
@@ -87,7 +84,9 @@ class MainActivity : ComponentActivity() {
                 preferences.registerOnSharedPreferenceChangeListener(listener)
                 onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
             }
-            ShahrvandTheme(themeMode) { ShahrvandApp() }
+            ShahrvandTheme(themeMode) {
+                Box(Modifier.fillMaxSize().shahrvandCanvas().safeDrawingPadding()) { ShahrvandApp() }
+            }
         }
     }
 }
@@ -160,7 +159,8 @@ private fun ShahrvandApp() {
     var refreshToken by remember { mutableStateOf("") }
     var expiresAt by remember { mutableLongStateOf(0L) }
     var isAuthenticated by remember { mutableStateOf(false) }
-    var guestMode by remember { mutableStateOf(false) }
+    var guestMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var sessionGeneration by remember { mutableIntStateOf(0) }
     var tokenStorageReady by remember { mutableStateOf(false) }
     var authErrorMessage by remember { mutableStateOf("") }
 
@@ -211,7 +211,7 @@ private fun ShahrvandApp() {
     var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
     val currentThemeIsDark = LocalShahrvandPalette.current.isDark
     var financeEntries by remember { mutableStateOf(emptyList<MoneyEntry>()) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var totalXp by remember { mutableIntStateOf(prefs.getInt("total_xp", 0)) }
     var totalCompleted by remember { mutableIntStateOf(0) }
     var achievementSummary by remember { mutableStateOf<AchievementSummary?>(null) }
@@ -220,7 +220,7 @@ private fun ShahrvandApp() {
     var catalogStatus by remember { mutableStateOf("") }
     var isLoadingCatalog by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var homeDestination by remember { mutableStateOf("dashboard") }
+    var homeDestination by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("dashboard") }
     var personalSection by remember { mutableStateOf("notes") }
 
     val baseDensity = LocalDensity.current
@@ -272,10 +272,54 @@ private fun ShahrvandApp() {
         }
     }
 
+    fun clearAccountSession(deleteLocalData: Boolean = false, message: String = "") {
+        sessionGeneration += 1
+        val userId = prefs.getString("auth_user_id", null)
+        if (deleteLocalData && userId != null) localToolsPrefs(context, userId).edit().clear().apply()
+        runCatching { tokenStorage.clear() }
+        authErrorMessage = message
+        prefs.edit()
+            .putBoolean("auth_signed_in", false)
+            .remove("access_token")
+            .remove("refresh_token")
+            .remove("session_expires_at")
+            .remove("auth_user_id")
+            .remove("first_name")
+            .remove("last_name")
+            .remove("account_age")
+            .remove("login")
+            .remove("age_band")
+            .remove("nickname")
+            .putInt("total_xp", 0)
+            .putInt("total_completed", 0)
+            .putStringSet("completed_today", emptySet())
+            .apply()
+        isAuthenticated = false
+        accessToken = ""
+        refreshToken = ""
+        expiresAt = 0L
+        financeEntries = emptyList()
+        achievementSummary = null
+        achievementSummaryLoading = true
+        nickname = ""
+        accountFirstName = ""
+        accountLastName = ""
+        accountAge = 18
+        accountLogin = ""
+        ageBand = null
+        totalXp = 0
+        totalCompleted = 0
+        completedToday.clear()
+        homeDestination = "dashboard"
+        settingsOpen = false
+        tab = 0
+    }
+
     suspend fun getValidAccessToken(): String {
         if (accessToken.isBlank() || refreshToken.isBlank()) {
             throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
         }
+        val generation = sessionGeneration
         refreshCoordinator.refreshIfNeeded(
             shouldRefresh = {
                 expiresAt <= System.currentTimeMillis() / 1000L + 120L
@@ -288,6 +332,7 @@ private fun ShahrvandApp() {
                 SupabaseAuthRepository.refreshSession(currentRefreshToken).getOrThrow()
             },
             persist = { tokens ->
+                if (generation != sessionGeneration) throw kotlinx.coroutines.CancellationException("Account session ended")
                 tokenStorage.save(
                     AuthTokenSession(tokens.accessToken, tokens.refreshToken, tokens.expiresAt)
                 )
@@ -296,6 +341,7 @@ private fun ShahrvandApp() {
                 expiresAt = tokens.expiresAt
             }
         )
+        if (generation != sessionGeneration) throw kotlinx.coroutines.CancellationException("Account session ended")
         return accessToken.takeIf { it.isNotBlank() }
             ?: throw MissingAuthSessionException("Сессияи корбар ёфт нашуд. Дубора ворид шавед.")
     }
@@ -321,17 +367,15 @@ private fun ShahrvandApp() {
         if (isAuthenticated && tab != 3) {
             val token = try {
                 getValidAccessToken()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Exception) {
                 achievementSummaryLoading = false
                 if (AuthSessionFailurePolicy.shouldClearSession(error)) {
-                    runCatching { tokenStorage.clear() }
-                    prefs.edit().putBoolean("auth_signed_in", false)
-                        .remove("access_token").remove("refresh_token").remove("session_expires_at").apply()
-                    accessToken = ""
-                    refreshToken = ""
-                    expiresAt = 0L
-                    isAuthenticated = false
-                    authErrorMessage = ""
+                    clearAccountSession(message = tr(language,
+                        "Мӯҳлати сессия гузашт. Дубора ворид шавед.",
+                        "Сессия завершена. Войдите снова.",
+                        "Your session ended. Sign in again."))
                 } else {
                     authErrorMessage = tr(
                         language,
@@ -449,6 +493,7 @@ private fun ShahrvandApp() {
                 return@AuthScreen
             }
             authErrorMessage = ""
+            sessionGeneration += 1
             isAuthenticated = true
             ageBand = account.ageBand
             nickname = account.login
@@ -474,6 +519,10 @@ private fun ShahrvandApp() {
         }
         return
     }
+    androidx.activity.compose.BackHandler(enabled = tab != 0 || homeDestination != "dashboard") {
+        tab = 0
+        homeDestination = "dashboard"
+    }
     if (ageBand == null) ageBand = prefs.getString("age_band", "18_plus") ?: "18_plus"
 
     CompositionLocalProvider(
@@ -487,7 +536,7 @@ private fun ShahrvandApp() {
         bottomBar = {
             val labels = listOf(
                 tr(language, "Асосӣ", "Главная", "Home"),
-                tr(language, "Вазифаҳо", "Задания", "Tasks"),
+                tr(language, "Омӯзиш", "Знания", "Learn"),
                 tr(language, "Рушд", "Прогресс", "Progress"),
                 tr(language, "Профил", "Профиль", "Profile")
             )
@@ -501,7 +550,7 @@ private fun ShahrvandApp() {
                 shadowElevation = 3.dp
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 6.dp).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -510,16 +559,16 @@ private fun ShahrvandApp() {
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                                 .background(if (selected) LocalShahrvandPalette.current.selected else Color.Transparent)
-                                .clickable {
+                                .selectable(selected = selected, role = Role.Tab, onClick = {
                                     tab = index
-                                    if (index != 0) homeDestination = "dashboard"
-                                }
+                                    homeDestination = "dashboard"
+                                })
                                 .padding(horizontal = 2.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                icons[index], contentDescription = label,
+                                icons[index], contentDescription = null,
                                 tint = if (selected) Navy else Muted,
                                 modifier = Modifier.size(23.dp)
                             )
@@ -538,8 +587,11 @@ private fun ShahrvandApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
                 0 -> when (homeDestination) {
-                    "life" -> LocalLifeHub(language, localToolsPrefs(context, prefs.getString("auth_user_id", "")),
-                        onBack = { homeDestination = "dashboard" }, onSleep = { homeDestination = "sleep" })
+                    "life", "planner" -> LocalLifeHub(
+                        language, localToolsPrefs(context, prefs.getString("auth_user_id", null)),
+                        onBack = { homeDestination = "dashboard" }, onSleep = { homeDestination = "sleep" },
+                        initialPage = if (homeDestination == "planner") "plan" else "home"
+                    )
                     "personal" -> PersonalSpaceHubScreen(
                         language = language,
                         userId = prefs.getString("auth_user_id", "") ?: "",
@@ -572,9 +624,10 @@ private fun ShahrvandApp() {
                     else -> HomeScreen(
                         language = language,
                         nickname = nickname,
-                        ageBand = ageBand ?: "7_12",
-                        summary = achievementSummary,
-                        summaryLoading = achievementSummaryLoading,
+                        planner = {
+                            PlannerTodayCard(language, localToolsPrefs(context, prefs.getString("auth_user_id", null)),
+                                LocalDate.parse(today), onOpen = { homeDestination = "planner" })
+                        },
                         onOpenMissions = { tab = 1 },
                         onOpenLeaderboard = { tab = 2 },
                         onOpenNotes = {
@@ -648,9 +701,10 @@ private fun ShahrvandApp() {
                 else -> HomeScreen(
                     language = language,
                     nickname = nickname,
-                    ageBand = ageBand ?: "7_12",
-                    summary = achievementSummary,
-                    summaryLoading = achievementSummaryLoading,
+                    planner = {
+                        PlannerTodayCard(language, localToolsPrefs(context, prefs.getString("auth_user_id", null)),
+                            LocalDate.parse(today), onOpen = { homeDestination = "planner" })
+                    },
                     onOpenMissions = { tab = 1 },
                     onOpenLeaderboard = { tab = 2 },
                     onOpenNotes = {
@@ -717,43 +771,20 @@ private fun ShahrvandApp() {
                     .apply()
             },
             onSignOut = {
-                localToolsPrefs(context,prefs.getString("auth_user_id","")).edit().clear().apply()
-                runCatching { tokenStorage.clear() }
-                authErrorMessage = ""
-                prefs.edit()
-                    .putBoolean("auth_signed_in", false)
-                    .remove("access_token")
-                    .remove("refresh_token")
-                    .remove("session_expires_at")
-                    .remove("auth_user_id")
-                    .remove("first_name")
-                    .remove("last_name")
-                    .remove("account_age")
-                    .remove("login")
-                    .remove("age_band")
-                    .remove("nickname")
-                    .putInt("total_xp", 0)
-                    .putInt("total_completed", 0)
-                    .putStringSet("completed_today", emptySet())
-                    .apply()
-                isAuthenticated = false
-                accessToken = ""
-                refreshToken = ""
-                expiresAt = 0L
-                financeEntries = emptyList()
-                achievementSummary = null
-                achievementSummaryLoading = true
-                nickname = ""
-                accountFirstName = ""
-                accountLastName = ""
-                accountAge = 18
-                accountLogin = ""
-                totalXp = 0
-                totalCompleted = 0
-                completedToday.clear()
-                homeDestination = "dashboard"
-                settingsOpen = false
-                tab = 0
+                try {
+                    SupabaseAuthRepository.signOut(getValidAccessToken()).getOrThrow()
+                } catch (error: Exception) {
+                    if (!AuthSessionFailurePolicy.shouldClearSession(error)) throw error
+                }
+                clearAccountSession()
+            },
+            onLocalSignOut = { clearAccountSession() },
+            onAccountDeleted = { clearAccountSession(deleteLocalData = true) },
+            onPasswordChanged = {
+                clearAccountSession(message = tr(language,
+                    "Парол иваз шуд. Бо пароли нав ворид шавед.",
+                    "Пароль изменён. Войдите с новым паролем.",
+                    "Password changed. Sign in with the new password."))
             },
             onClearLocalProgress = {
                 prefs.edit()
@@ -892,9 +923,7 @@ private fun BrandHeader(title: String, subtitle: String) {
 private fun HomeScreen(
     language: String,
     nickname: String,
-    ageBand: String,
-    summary: AchievementSummary?,
-    summaryLoading: Boolean,
+    planner: @Composable () -> Unit,
     onOpenMissions: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenNotes: () -> Unit,
@@ -905,13 +934,6 @@ private fun HomeScreen(
     onToggleTheme: () -> Unit
 ) {
     val palette = LocalShahrvandPalette.current
-    val xp = summary?.totalXp ?: 0
-    val tasks = summary?.verifiedTasks ?: 0
-    val badgeCount = summary?.unlockedCodes?.size ?: 0
-    val nextTarget = summary?.nextThreshold ?: 10
-    val animatedXp by animateIntAsState(xp, tween(650), label = "home_xp_count")
-    val animatedTasks by animateIntAsState(tasks, tween(650), label = "home_task_count")
-    val animatedProgress by animateFloatAsState(summary?.progress ?: 0f, tween(800), label = "home_title_progress")
     val citizenName = nickname.ifBlank { tr(language, "Шаҳрванд", "Гражданин", "Citizen") }
 
     Column(
@@ -927,7 +949,6 @@ private fun HomeScreen(
                     tr(language, "Салом, ", "Привет, ", "Hello, ") + citizenName,
                     color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1
                 )
-                Text(ageBandLabel(language, ageBand), color = palette.muted, fontSize = 11.sp)
             }
             IconButton(onClick = onToggleTheme) {
                 Icon(if (palette.isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
@@ -942,8 +963,10 @@ private fun HomeScreen(
             }
         }
 
+        planner()
+
         Surface(modifier=Modifier.fillMaxWidth().clickable(onClick=onOpenLife),
-            color=palette.navy,contentColor=Color.White,shape=RoundedCornerShape(21.dp)) {
+            color=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary,shape=RoundedCornerShape(21.dp)) {
             Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("🗓",fontSize=25.sp)
                 Column(Modifier.weight(1f)){
@@ -954,83 +977,19 @@ private fun HomeScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
-            colors = CardDefaults.cardColors(containerColor = palette.surface),
-            shape = RoundedCornerShape(25.dp),
-            border = BorderStroke(1.dp, palette.border),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr(language, "ПЕШРАФТИ ШАХСӢ", "ЛИЧНЫЙ ПРОГРЕСС", "PERSONAL PROGRESS"),
-                            color = palette.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-                        Text(tr(language, "Натиҷаи ту", "Твой результат", "Your progress"),
-                            color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Surface(color = palette.goldSurface, shape = RoundedCornerShape(13.dp)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("🏅", fontSize = 14.sp)
-                            Text(if (summaryLoading) "…" else if (summary == null) "—" else badgeCount.toString(),
-                                color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(if (summaryLoading) "…" else if (summary == null) "—" else animatedXp.toString(),
-                            color = palette.ink, fontSize = 35.sp, fontWeight = FontWeight.Black)
-                        Text("XP · " + tr(language, "холҳои ҷамъшуда", "всего очков", "total points"),
-                            color = palette.muted, fontSize = 11.sp)
-                    }
-                    Column(
-                        Modifier.clip(RoundedCornerShape(15.dp)).background(palette.surfaceVariant)
-                            .padding(horizontal = 13.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(if (summaryLoading) "…" else if (summary == null) "—" else animatedTasks.toString(),
-                            color = palette.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(tr(language, "вазифаи тасдиқшуда", "подтверждено", "verified tasks"),
-                            color = palette.muted, fontSize = 9.sp, maxLines = 1)
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { if (summary == null) 0f else animatedProgress },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                    color = palette.green, trackColor = palette.surfaceVariant
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(language, "То унвони навбатӣ", "До следующего титула", "Next title"),
-                        color = palette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text(if (summaryLoading) "…" else if (summary == null) "—" else "$tasks/$nextTarget",
-                        color = palette.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                if (!summaryLoading && summary == null) {
-                    Text(tr(language,
-                        "Маълумоти сервер дастрас нест. Пайвастро санҷ ва саҳифаро аз нав кушо.",
-                        "Данные сервера недоступны. Проверь подключение и открой страницу снова.",
-                        "Server data is unavailable. Check your connection and reopen the page."),
-                        color = palette.danger, fontSize = 10.sp, lineHeight = 14.sp)
-                }
-            }
-        }
-
         Surface(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMissions),
-            color = palette.navy, contentColor = Color.White,
+            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             shape = RoundedCornerShape(19.dp), shadowElevation = 1.dp
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(23.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tr(language, "Вазифаҳои имрӯз", "Задания на сегодня", "Today's tasks"),
+                    Text(tr(language, "Саволи рӯз ва одатҳо", "Вопрос дня и привычки", "Daily question and habits"),
                         fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(tr(language, "Қадами навбатии худро интихоб кун", "Выбери следующий шаг", "Choose your next step"),
-                        color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                    Text(tr(language, "Саволро ҷавоб диҳед ва шарҳро хонед.", "Ответьте на вопрос и прочитайте объяснение.", "Answer the question and read the explanation."),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 10.sp)
                 }
                 Text("›", fontSize = 27.sp, fontWeight = FontWeight.Light)
             }
@@ -1650,14 +1609,13 @@ private fun AuthScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("SHAHRVAND • " + tr(language, "Ҳисоби ягонаи корбар", "Единый аккаунт пользователя", "One user account"), color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun LocalGuestScreen(language: String, today: String, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var toolsOpen by remember { mutableStateOf(false) }
+    var toolsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if(toolsOpen) {
         LocalLifeHub(language,localToolsPrefs(context,null),onBack={toolsOpen=false})
         return
@@ -1668,6 +1626,7 @@ private fun LocalGuestScreen(language: String, today: String, prefs: android.con
         prefs.all.keys.filter { it != today }.forEach { edit.remove(it) }
         edit.apply()
     }
+    androidx.activity.compose.BackHandler(onBack = onBack)
     val month = LocalDate.parse(today).monthValue
     Column(Modifier.fillMaxSize().shahrvandCanvas().padding(16.dp)) {
         TextButton(onClick=onBack) { Text(tr(language,"‹ Ба воридшавӣ","‹ К входу","‹ Back to sign in")) }

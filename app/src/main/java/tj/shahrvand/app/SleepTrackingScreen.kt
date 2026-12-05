@@ -77,6 +77,19 @@ private val SLEEP_ZONE: ZoneId = ZoneId.of("Asia/Dushanbe")
 private fun sleepTr(language: String, tg: String, ru: String, en: String): String =
     when (language) { "ru" -> ru; "en" -> en; else -> tg }
 
+private fun recordingMethodLabel(language: String, method: Int): String = when (method) {
+    Metadata.RECORDING_METHOD_MANUAL_ENTRY -> sleepTr(language,
+        "Корбар дастӣ ворид кардааст.", "Введено пользователем вручную.", "Entered manually by the user.")
+    Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> sleepTr(language,
+        "Манбаъ ба таври худкор сабт кардааст; фосила метавонад тахминӣ бошад.",
+        "Источник записал автоматически; длительность может быть приблизительной.",
+        "Automatically recorded by the source; the interval can be an estimate.")
+    Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> sleepTr(language,
+        "Сабтро корбар оғоз кардааст.", "Запись запущена пользователем.", "Recording started by the user.")
+    else -> sleepTr(language, "Тарзи сабт аз манбаъ маълум нест.",
+        "Источник не указал способ записи.", "Recording method unavailable from the source.")
+}
+
 private data class SleepNight(
     val wakeDate: LocalDate,
     val start: Instant,
@@ -84,7 +97,7 @@ private data class SleepNight(
     val minutes: Long,
     val sourcePackage: String,
     val hasStages: Boolean,
-    val isManual: Boolean
+    val recordingMethod: Int
 )
 
 
@@ -132,7 +145,7 @@ private object SleepHealthConnectRepository {
                 minutes = minutes,
                 sourcePackage = record.metadata.dataOrigin.packageName,
                 hasStages = record.stages.isNotEmpty(),
-                isManual = record.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY
+                recordingMethod = record.metadata.recordingMethod
             )
         }
 
@@ -141,10 +154,9 @@ private object SleepHealthConnectRepository {
         return candidates.groupBy { it.wakeDate }
             .values
             .mapNotNull { sameDate ->
-                // Prefer an automatic Samsung Health record over a longer manual estimate.
-                sameDate.filterNot { it.isManual || it.sourcePackage != "com.sec.android.app.shealth" }
-                    .maxByOrNull { it.minutes }
-                    ?: sameDate.maxByOrNull { it.minutes }
+                sameDate.maxWithOrNull(compareBy<SleepNight> {
+                    it.recordingMethod == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED
+                }.thenBy { it.minutes })
             }
             .sortedByDescending { it.wakeDate }
     }
@@ -237,9 +249,11 @@ fun SleepTrackingScreen(
                             color = SLEEP_NAVY_TEXT, fontWeight = FontWeight.Bold)
                         Text(
                             when {
-                                age in 7..12 -> sleepTr(language, "9–12 соат дар шабонарӯз", "9–12 часов в сутки", "9–12 hours per day")
+                                age in 6..12 -> sleepTr(language, "9–12 соат дар шабонарӯз", "9–12 часов в сутки", "9–12 hours per day")
                                 age in 13..17 -> sleepTr(language, "8–10 соат дар шабонарӯз", "8–10 часов в сутки", "8–10 hours per day")
-                                else -> sleepTr(language, "Ҳадди ақал 7 соат", "Не менее 7 часов", "At least 7 hours")
+                                age in 61..64 -> sleepTr(language, "7–9 соат", "7–9 часов", "7–9 hours")
+                                age >= 65 -> sleepTr(language, "7–8 соат", "7–8 часов", "7–8 hours")
+                                else -> sleepTr(language, "7 соат ё бештар", "7 часов или больше", "7 hours or more")
                             }, color = SLEEP_MUTED, fontSize = 11.sp
                         )
                     }
@@ -285,9 +299,9 @@ fun SleepTrackingScreen(
                         } else if (nights.isEmpty()) {
                             Text(
                                 sleepTr(language,
-                                    "Сабти хоб ёфт нашуд. Дар Samsung Health ба Settings → Health Connect даромада, дастрасии Sleep-ро фаъол кун. Баъд саҳифаро навсозӣ намо.",
-                                    "Запись сна не найдена. В Samsung Health открой Settings → Health Connect и разреши доступ к Sleep. Затем обнови экран.",
-                                    "No sleep record found. In Samsung Health, open Settings → Health Connect and enable Sleep sharing, then refresh this screen."),
+                                    "Сабт ёфт нашуд. Дар барномаи сабти хоб мубодила бо Health Connect-ро санҷед ва навсозӣ кунед.",
+                                    "Записей нет. Проверьте передачу данных в Health Connect в приложении для сна, затем обновите экран.",
+                                    "No records found. Check Health Connect sharing in your sleep app, then refresh."),
                                 color = SLEEP_MUTED, fontSize = 12.sp, lineHeight = 18.sp
                             )
                         }
@@ -340,16 +354,8 @@ fun SleepTrackingScreen(
                             sleepTr(language, "Марҳилаҳо дастрас нестанд; вақти сессия истифода шуд.", "Стадии недоступны; использовано время сессии.", "Stages are unavailable; session duration is used."),
                         color = SLEEP_MUTED, fontSize = 10.sp
                     )
-                    if (latest.isManual) {
-                        Text(
-                            sleepTr(language,
-                                "Ин вақти тахминӣ ё аз тарафи корбар тасдиқшуда аст.",
-                                "Это примерное время или время, подтверждённое пользователем.",
-                                "This is an estimated or user-confirmed sleep time."
-                            ),
-                            color = SLEEP_GOLD, fontSize = 10.sp
-                        )
-                    }
+                    Text(recordingMethodLabel(language, latest.recordingMethod),
+                        color = SLEEP_MUTED, fontSize = 11.sp, lineHeight = 16.sp)
 
                 }
             }

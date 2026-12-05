@@ -36,6 +36,9 @@ jobs:
         run: |
           test -s site/index.html
           test -s site/privacy/index.html
+          test -s site/press/index.html
+          test -s site/delete-account/index.html
+          node --check site/delete-account/delete-account.js
       - name: Upload website
         uses: actions/upload-pages-artifact@v5
         with:
