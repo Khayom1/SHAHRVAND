@@ -114,6 +114,18 @@ Deno.serve(async (req: Request) => {
       const { data: authData, error: authError } = await admin.auth.getUser(token);
       const user = authData.user;
       if (authError || !user) return json({ error: "INVALID_SESSION" }, 401, origin);
+      // getUser has already verified the bearer token. The session must still be live.
+      let sessionId = "";
+      try {
+        const encoded = token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+        const payload = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,"=")));
+        sessionId = typeof payload.session_id === "string" ? payload.session_id : "";
+      } catch { return json({error:"INVALID_SESSION"},401,origin); }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) return json({error:"INVALID_SESSION"},401,origin);
+      const {data: live,error: liveError} = await admin.rpc("shahrvand_has_live_session",{p_user_id:user.id,p_session_id:sessionId});
+      if (liveError) return json({error:"SERVICE_TEMPORARILY_UNAVAILABLE"},503,origin);
+      if (live !== true) return json({error:"INVALID_SESSION"},401,origin);
+
 
       if (action === "delete_account" || action === "create_recovery") {
         const password = typeof input.current_password === "string" ? input.current_password : "";
