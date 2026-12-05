@@ -823,9 +823,9 @@ private fun WelcomeScreen(
         Spacer(Modifier.height(10.dp))
         Text(
             tr(language,
-                "Бе реклама ва чат. GPS, камера ва Health Connect танҳо барои вазифаҳои интихобӣ бо иҷозат истифода мешаванд. Маълумоти ҳисоб ва баъзе натиҷаҳо дар Supabase нигоҳ дошта мешаванд.",
-                "Без рекламы и чата. GPS, камера и Health Connect используются для отдельных заданий с разрешения. Аккаунт и некоторые результаты хранятся в Supabase.",
-                "No ads or chat. GPS, camera and Health Connect are used for optional tasks with permission. Account data and some results are stored in Supabase."),
+                "Бе реклама ва чат. Саволи рӯз дар сервер санҷида мешавад; амалҳои ихтиёрӣ ва хоб дар телефон мемонанд.",
+                "Без рекламы и чата. Вопрос дня проверяется сервером; добровольные дела и сон остаются на устройстве.",
+                "No ads or chat. The daily question is server-graded; optional habits and sleep stay on-device."),
             color = Muted, fontSize = 10.sp, lineHeight = 15.sp, textAlign = TextAlign.Center
         )
     }
@@ -1389,8 +1389,8 @@ private fun FutureScreen(language: String, ageBand: String, catalogStatus: Strin
                     "Профиль и некоторые результаты хранятся в Supabase.", "Profile data and some results are stored in Supabase."))
                 PrivacyLine(tr(language, "Ҳисоб ва натиҷаҳои баъзе вазифаҳо барои ҳамаи гурӯҳҳои синнусолӣ метавонанд ба сервер фиристода шаванд.",
                     "Аккаунт и некоторые результаты могут передаваться на сервер для всех возрастных групп.", "Account data and some results may be sent to the server for all age groups."))
-                PrivacyLine(tr(language, "GPS ва камера танҳо бо иҷозат барои вазифаҳои интихобӣ истифода мешаванд. Микрофон, чат ва реклама нест.",
-                    "GPS и камера используются с разрешения для отдельных заданий. Нет микрофона, чата и рекламы.", "GPS and camera are permission-based optional features. No microphone, chat or ads."))
+                PrivacyLine(tr(language, "Вазифаҳои нав GPS ва камера талаб намекунанд. Микрофон, чат ва реклама нест.",
+                    "Новые задания не требуют GPS и камеры. Нет микрофона, чата и рекламы.", "New tasks do not require GPS or camera. No microphone, chat or ads."))
                 PrivacyLine(tr(language, "Холҳо мукофоти пулӣ ё тасдиқи расмӣ нестанд.",
                     "Очки — не деньги и не официальное подтверждение.", "Points are not money or official verification."))
             }

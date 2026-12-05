@@ -279,9 +279,9 @@ fun PersonalProgressScreen(language:String,summary:AchievementSummary?,loading:B
             cTr(language,"🏅  Дастовардҳои шахсӣ","🏅  Личные достижения","🏅  Personal achievements") to
                 cTr(language,"Холҳо ва нишонҳо барои пешрафти худат мебошанд.","Очки и награды отражают твой прогресс.","Points and badges reflect your own progress."),
             cTr(language,"🔒  Махфият","🔒  Конфиденциальность","🔒  Privacy") to
-                cTr(language,"Рӯйхати умумии рейтинг муваққатан ғайрифаъол аст. Хоб ва саломатӣ набояд рақобат бошанд.",
-                    "Общий рейтинг временно отключён. Сон и здоровье не должны быть соревнованием.",
-                    "Public rankings are temporarily disabled. Sleep and health should not be a competition.")
+                cTr(language,"Рейтинги оммавӣ вуҷуд надорад. Хоб ва саломатӣ набояд рақобат бошанд.",
+                    "Публичного рейтинга нет. Сон и здоровье не должны быть соревнованием.",
+                    "There are no public rankings. Sleep and health should not be a competition.")
         ).forEach { (heading, body) ->
             Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),
                 colors=CardDefaults.cardColors(containerColor=LocalShahrvandPalette.current.surface)) {

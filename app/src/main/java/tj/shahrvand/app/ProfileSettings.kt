@@ -550,9 +550,9 @@ internal fun ShahrvandSettingsDialog(
                         label = { Text(profileTr(language, "Синну сол", "Возраст", "Age")) },
                         supportingText = {
                             Text(profileTr(language,
-                                "Синну сол барои адолати рейтинг баъди сабти ном тағйир намеёбад.",
-                                "Возраст нельзя менять после регистрации, чтобы сохранить честность рейтинга.",
-                                "Age is locked after registration to protect leaderboard fairness."))
+                                "Дар ин версия синну сол баъди сабти ном тағйир намеёбад.",
+                                "В этой версии возраст нельзя менять после регистрации.",
+                                "Age is locked after registration in this version."))
                         }
                     )
                     OutlinedTextField(
@@ -773,9 +773,9 @@ internal fun ShahrvandSettingsDialog(
                     ProfileSecurityLine(profileTr(language, "Барои маълумоти шахсӣ сессияи фаъол ва иҷозати ҳисоб талаб мешавад.",
                         "Для доступа к личным данным требуется активная сессия и разрешение аккаунта.",
                         "Personal data requires an active session and account authorization."))
-                    ProfileSecurityLine(profileTr(language, "GPS ва камера барои вазифаҳои интихобӣ бо иҷозат истифода мешаванд. Микрофон истифода намешавад.",
-                        "GPS и камера используются для отдельных заданий с разрешения. Микрофон не используется.",
-                        "GPS and camera are used for optional tasks with permission. The microphone is not used."))
+                    ProfileSecurityLine(profileTr(language, "Вазифаҳои нав GPS ва камера талаб намекунанд. Микрофон истифода намешавад.",
+                        "Новые задания не требуют GPS и камеры. Микрофон не используется.",
+                        "New tasks do not require GPS or camera. The microphone is not used."))
 
                     ProfileSectionTitle(profileTr(language, "Маълумоти техникӣ", "Техническая информация", "Technical information"))
                     ProfileInfoRow(profileTr(language, "Версияи барнома", "Версия приложения", "App version"), BuildConfig.VERSION_NAME)
