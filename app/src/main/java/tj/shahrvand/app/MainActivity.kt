@@ -608,7 +608,25 @@ private fun ShahrvandApp() {
                     )
                 }
                 1 -> DailyActivitiesScreen(language, ::getValidAccessToken)
-                2 -> LeaderboardScreen(language, ageBand ?: "18_plus", ::getValidAccessToken)
+                2 -> PersonalProgressScreen(language, achievementSummary, achievementSummaryLoading) {
+                    if (!achievementSummaryLoading) {
+                        achievementSummaryLoading = true
+                        scope.launch {
+                            try {
+                                val summary = SupabaseCompetitionRepository.myAchievements(getValidAccessToken())
+                                achievementSummary = summary
+                                totalXp = summary.totalXp
+                                totalCompleted = summary.verifiedTasks
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                snackbarHostState.showSnackbar(tr(language,"Навсозӣ муваффақ нашуд.","Не удалось обновить.","Could not refresh."))
+                            } finally {
+                                achievementSummaryLoading = false
+                            }
+                        }
+                    }
+                }
                 3 -> ShahrvandProfileScreen(
                     language = language,
                     firstName = accountFirstName,

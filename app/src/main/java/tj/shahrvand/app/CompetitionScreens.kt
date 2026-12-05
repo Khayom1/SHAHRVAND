@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,27 +115,6 @@ object SupabaseCompetitionRepository {
         if (!o.optBoolean("ok")) throw IllegalStateException("Вазифа тасдиқ нашуд.")
         return o.optInt("xp_awarded")
     }
-    suspend fun leaderboard(token: String, period: String, band: String): List<LeaderEntry> {
-        val body = JSONObject().put("p_period", period).put("p_age_band", band)
-        val a = JSONArray(call("/rest/v1/rpc/shahrvand_get_leaderboard", "POST", token, body))
-        return buildList {
-            for (i in 0 until a.length()) {
-                val o = a.optJSONObject(i) ?: continue
-                val codes = o.optJSONArray("achievement_codes")
-                val badges = buildList {
-                    if (codes != null) for (j in 0 until codes.length()) {
-                        val code = codes.optString(j)
-                        if (code.isNotBlank()) add(code)
-                    }
-                }
-                add(LeaderEntry(
-                    o.optInt("rank"), o.optString("login"), o.optInt("weekly_xp"),
-                    o.optInt("tasks_completed"), o.optBoolean("is_me"), badges
-                ))
-            }
-        }
-    }
-
     suspend fun myAchievements(token: String): AchievementSummary {
         val raw = call("/rest/v1/rpc/shahrvand_get_my_achievements", "POST", token, JSONObject())
         val result = JSONObject(raw)
@@ -198,7 +179,7 @@ fun WeeklyChallengesScreen(language:String,getAccessToken:suspend()->String) {
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress={done/6f},modifier=Modifier.fillMaxWidth(),color=C_Green,trackColor=C_Border)
-                    Text(cTr(language,"Холҳои рейтингро сервер тасдиқ мекунад.","Очки рейтинга подтверждает сервер.","Leaderboard points are confirmed by the server."),fontSize=10.sp,color=C_Muted,modifier=Modifier.padding(top=5.dp))
+                    Text(cTr(language,"Холҳои вазифаҳоро сервер тасдиқ мекунад.","Очки заданий подтверждает сервер.","Task points are confirmed by the server."),fontSize=10.sp,color=C_Muted,modifier=Modifier.padding(top=5.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -253,8 +234,8 @@ fun WeeklyChallengesScreen(language:String,getAccessToken:suspend()->String) {
 }
 
 @Composable
-fun LeaderboardScreen(language:String,myAgeBand:String,getAccessToken:suspend()->String) {
-    Column(Modifier.fillMaxSize().shahrvandCanvas().padding(20.dp),
+fun PersonalProgressScreen(language:String,summary:AchievementSummary?,loading:Boolean,onRefresh:()->Unit) {
+    Column(Modifier.fillMaxSize().shahrvandCanvas().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text(cTr(language,"Рушди шахсӣ","Личный прогресс","Personal growth"),
             color=C_Navy,fontSize=24.sp,fontWeight=FontWeight.Black)
@@ -262,6 +243,30 @@ fun LeaderboardScreen(language:String,myAgeBand:String,getAccessToken:suspend()-
             "Сравнивай себя с собой вчерашним, а не с другими.",
             "Compare yourself with your past self, not with others."),
             color=C_Muted,fontSize=14.sp)
+        Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),
+            colors=CardDefaults.cardColors(containerColor=LocalShahrvandPalette.current.surface)) {
+            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(cTr(language,"Натиҷаҳои шахсии сервер","Личные результаты сервера","Your server results"),
+                    color=C_Navy,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                if (summary != null) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("${summary.totalXp} XP",fontSize=26.sp,fontWeight=FontWeight.Black,color=C_Gold)
+                        Text("${summary.verifiedTasks} "+cTr(language,"вазифа","заданий","tasks"),color=C_Navy,fontSize=15.sp)
+                    }
+                    Text(cTr(language,"Сатҳ","Уровень","Level")+" ${ProgressRules.levelFor(summary.totalXp)}",color=C_Navy)
+                    LinearProgressIndicator(progress={ProgressRules.levelProgress(summary.totalXp)},modifier=Modifier.fillMaxWidth(),color=C_Green)
+                    if(summary.unlockedCodes.isNotEmpty()) {
+                        Text(cTr(language,"Нишонҳо","Награды","Achievements"),color=C_Muted)
+                        Text(summary.unlockedCodes.distinct().joinToString("  "){achievementSymbol(it)},fontSize=23.sp)
+                    }
+                } else {
+                    Text(cTr(language,"Ҳоло натиҷаи дастрас нест.","Результаты пока недоступны.","Results are not available yet."),color=C_Muted)
+                }
+                OutlinedButton(onClick=onRefresh,enabled=!loading) {
+                    Text(if(loading)cTr(language,"Боркунӣ…","Загрузка…","Loading…") else cTr(language,"Навсозӣ","Обновить","Refresh"))
+                }
+            }
+        }
         listOf(
             cTr(language,"🎯  Ҳадафҳои ҳаррӯза","🎯  Ежедневные цели","🎯  Daily goals") to
                 cTr(language,"Миссияҳоро аз саҳифаи асосӣ интихоб кун.","Выбирай задания на главной странице.","Choose missions on the home screen."),
