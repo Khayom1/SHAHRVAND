@@ -43,6 +43,9 @@ class MainActivityUiTest {
         composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
         composeRule.onNodeWithText(task).assertIsDisplayed()
 
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        composeRule.onNodeWithText(task).assertIsDisplayed()
         composeRule.onNodeWithText("‹ Бозгашт").performClick()
         composeRule.onNodeWithText("Нақшаи рӯз ва ҳафта").performScrollTo().performClick()
         composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))

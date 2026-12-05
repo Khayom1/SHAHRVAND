@@ -63,7 +63,7 @@ jobs:
           profile: pixel_2
           emulator-boot-timeout: 900
           disable-animations: true
-          script: gradle :app:connectedPlayDebugAndroidTest
+          script: bash scripts/android-ui-offline.sh
       - name: Build reviewed test candidate
         if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
         run: gradle :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease

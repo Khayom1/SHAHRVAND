@@ -81,6 +81,11 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Health Connect pulls 31.1-android; use the patched Android build for CVE-2026-102554 and earlier Guava advisories")
+        }
+    }
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.ui:ui")
