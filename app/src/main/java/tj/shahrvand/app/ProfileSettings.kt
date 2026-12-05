@@ -865,9 +865,9 @@ internal fun ShahrvandSettingsDialog(
         AlertDialog(
             onDismissRequest = { showSignOutConfirm = false },
             title = { Text(profileTr(language, "Аз ҳисоб бароем?", "Выйти из аккаунта?", "Sign out?")) },
-            text = { Text(profileTr(language, "Барои истифодаи дубора бояд бо логин ва парол ворид шавӣ.",
-                "Для следующего входа понадобятся логин и пароль.",
-                "You will need your username and password to sign in again.")) },
+            text = { Text(profileTr(language, "Барои истифодаи дубора бо логин ва парол ворид шав. Нақша ва рӯйхати хариди маҳаллии ин ҳисоб пок мешаванд.",
+                "Для следующего входа нужны логин и пароль. Локальные планы и покупки этого аккаунта будут удалены.",
+                "You will need your username and password to sign in again. Local planner and shopping data for this account will be cleared.")) },
             confirmButton = {
                 TextButton(onClick = onSignOut) {
                     Text(profileTr(language, "Баромадан", "Выйти", "Sign out"), color = MaterialTheme.colorScheme.error)

@@ -538,6 +538,8 @@ private fun ShahrvandApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
                 0 -> when (homeDestination) {
+                    "life" -> LocalLifeHub(language, localToolsPrefs(context, prefs.getString("auth_user_id", "")),
+                        onBack = { homeDestination = "dashboard" }, onSleep = { homeDestination = "sleep" })
                     "personal" -> PersonalSpaceHubScreen(
                         language = language,
                         userId = prefs.getString("auth_user_id", "") ?: "",
@@ -581,6 +583,7 @@ private fun ShahrvandApp() {
                             homeDestination = "personal"
                         },
                         onOpenSleep = { homeDestination = "sleep" },
+                        onOpenLife = { homeDestination = "life" },
                         onOpenProfile = { tab = 3 },
                         onOpenSettings = { settingsOpen = true },
                         onToggleTheme = {
@@ -656,6 +659,7 @@ private fun ShahrvandApp() {
                         homeDestination = "personal"
                     },
                     onOpenSleep = { homeDestination = "sleep" },
+                        onOpenLife = { homeDestination = "life" },
                     onOpenProfile = { tab = 3 },
                     onOpenSettings = { settingsOpen = true },
                     onToggleTheme = {
@@ -714,6 +718,7 @@ private fun ShahrvandApp() {
                     .apply()
             },
             onSignOut = {
+                localToolsPrefs(context,prefs.getString("auth_user_id","")).edit().clear().apply()
                 runCatching { tokenStorage.clear() }
                 authErrorMessage = ""
                 prefs.edit()
@@ -895,6 +900,7 @@ private fun HomeScreen(
     onOpenLeaderboard: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenSleep: () -> Unit,
+    onOpenLife: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleTheme: () -> Unit
@@ -934,6 +940,18 @@ private fun HomeScreen(
             }
             IconButton(onClick = onOpenProfile) {
                 Icon(Icons.Filled.AccountCircle, contentDescription = tr(language, "Профил", "Профиль", "Profile"), tint = palette.ink)
+            }
+        }
+
+        Surface(modifier=Modifier.fillMaxWidth().clickable(onClick=onOpenLife),
+            color=palette.navy,contentColor=Color.White,shape=RoundedCornerShape(21.dp)) {
+            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Text("🗓",fontSize=25.sp)
+                Column(Modifier.weight(1f)){
+                    Text(tr(language,"Рӯзгори ман","Мой день","My everyday life"),fontWeight=FontWeight.Bold,fontSize=18.sp)
+                    Text(tr(language,"Нақша · харид · диққат · истироҳат","План · покупки · фокус · отдых","Plan · shopping · focus · rest"),fontSize=12.sp)
+                }
+                Text("›",fontSize=24.sp)
             }
         }
 
@@ -1639,6 +1657,12 @@ private fun AuthScreen(
 
 @Composable
 private fun LocalGuestScreen(language: String, today: String, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var toolsOpen by remember { mutableStateOf(false) }
+    if(toolsOpen) {
+        LocalLifeHub(language,localToolsPrefs(context,null),onBack={toolsOpen=false})
+        return
+    }
     var completed by remember(today) { mutableStateOf(prefs.getStringSet(today, emptySet())?.toSet() ?: emptySet()) }
     LaunchedEffect(today) {
         val edit = prefs.edit()
@@ -1648,6 +1672,9 @@ private fun LocalGuestScreen(language: String, today: String, prefs: android.con
     val month = LocalDate.parse(today).monthValue
     Column(Modifier.fillMaxSize().shahrvandCanvas().padding(16.dp)) {
         TextButton(onClick=onBack) { Text(tr(language,"‹ Ба воридшавӣ","‹ К входу","‹ Back to sign in")) }
+        Button(onClick={toolsOpen=true},modifier=Modifier.fillMaxWidth()) {
+            Text(tr(language,"Рӯзгори ман · абзорҳои офлайн","Мой день · офлайн-инструменты","My everyday life · offline tools"))
+        }
         BrandHeader(tr(language,"Рушди шахсӣ","Личное развитие","Personal growth"),tr(language,"Бе ҳисоб · танҳо дар телефон","Без аккаунта · только на устройстве","No account · on-device only"))
         Text(tr(language,"Вазифаҳо ихтиёрӣ ҳастанд. Маълумот ба сервер намеравад. Барои қайдҳо ва пешрафти онлайн ҳисоби калонсолон лозим аст.","Задания добровольные. Данные не отправляются на сервер. Для онлайн-прогресса нужен аккаунт взрослого.","Habits are optional. Nothing is sent to the server. Online progress requires an adult account."),color=Muted,fontSize=12.sp,modifier=Modifier.padding(vertical=10.dp))
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {

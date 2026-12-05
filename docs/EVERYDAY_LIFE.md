@@ -1,0 +1,5 @@
+# Everyday life tools (2026-12-05)
+
+Product direction: useful everyday companion, not a ranking of citizens. Offline-first tools are accessible from the dashboard and guest mode. The planner supports add, edit, complete and delete. Shopping list stores user-entered total prices with exact decimal arithmetic (TJS); optional budget comparison is not financial advice or a live price feed. Focus timer is optional and screen-local, without background notification or mandatory goals. Wellbeing provides general rest guidance and optional existing local sleep view for adult accounts; no health scoring or diagnosis. Local tools use app-private SharedPreferences, separate guest/account namespaces, a clear-data action, and clear account tools on sign-out/deletion. They are not cloud synced or independently encrypted. Do not enter sensitive data on shared devices.
+
+Design references: Samsung Health's overview and mindfulness tools; Microsoft To Do's task lists and My Day; Tajikistan World Bank digital skills and connectivity context. No claim of affiliation, clinical equivalence, or verified public adoption.
