@@ -202,6 +202,29 @@ object SupabaseAuthRepository {
         }.onFailure { Log.w(TAG, "Password change failed", it) }
     }
 
+    suspend fun deleteAccount(token: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val result = request(AUTH_FUNCTION, "POST", JSONObject().put("action","delete_account").put("current_password",password), accessToken = token)
+            check(result.optBoolean("ok")) { humanError(result.optString("error")) }
+        }
+    }
+
+    suspend fun createRecoveryCode(token: String, password: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val result = request(AUTH_FUNCTION, "POST", JSONObject().put("action","create_recovery").put("current_password",password), accessToken = token)
+            val code = result.optString("recovery_code")
+            check(result.optBoolean("ok") && code.length == 48) { humanError(result.optString("error")) }
+            code
+        }
+    }
+
+    suspend fun recoverAccount(login: String, code: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val result = request(AUTH_FUNCTION, "POST", JSONObject().put("action","recover_account").put("login",login.trim().lowercase()).put("recovery_code",code).put("password",password), authenticated = false)
+            check(result.optBoolean("ok")) { humanError(result.optString("error")) }
+        }
+    }
+
     suspend fun refreshSession(refreshToken: String): Result<ShahrvandTokens> = withContext(Dispatchers.IO) {
         runCatching {
             if (refreshToken.isBlank()) {
@@ -271,6 +294,10 @@ object SupabaseAuthRepository {
     }
 
     private fun humanError(code: String): String = when (code) {
+        "ACCOUNT_DELETE_FAILED" -> "Ҳисоб нест нашуд. Дубора ворид шуда кӯшиш кунед."
+        "INVALID_RECOVERY" -> "Логин ё рамзи барқарорсозӣ нодуруст аст."
+        "RECOVERY_SETUP_FAILED" -> "Рамзи барқарорсозӣ сохта нашуд."
+        "RECOVERY_FAILED" -> "Барқарорсозӣ пурра нашуд. Бо пароли нав ворид шуданро санҷед."
         "INVALID_NAME" -> "Номро дуруст ворид кунед. Насаб ихтиёрӣ аст."
         "INVALID_AGE" -> "Синну сол бояд аз 7 то 120 бошад."
         "AGE_CHANGE_NOT_ALLOWED" -> "Синну сол баъди сабти ном барои адолати рейтинг тағйир дода намешавад."

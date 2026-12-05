@@ -34,15 +34,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: "8.13"
-      - name: Verify consent-scoped tracking permissions
+      - name: Verify minimal permissions and local token security
         run: |
-          grep -q 'android.permission.ACCESS_FINE_LOCATION' app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.CAMERA' app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.health.READ_STEPS' app/src/main/AndroidManifest.xml
           grep -q 'android.permission.health.READ_SLEEP' app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.FOREGROUND_SERVICE_LOCATION' app/src/main/AndroidManifest.xml
-          grep -q 'android:foregroundServiceType="location"' app/src/main/AndroidManifest.xml
-          ! grep -E 'ACCESS_BACKGROUND_LOCATION|RECORD_AUDIO' app/src/main/AndroidManifest.xml
+          ! grep -E 'ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|CAMERA|READ_STEPS|ACTIVITY_RECOGNITION|FOREGROUND_SERVICE_LOCATION|RECORD_AUDIO' app/src/main/AndroidManifest.xml
           grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
           ! grep -E 'putString\("(access_token|refresh_token)"' app/src/main/java/tj/shahrvand/app/MainActivity.kt

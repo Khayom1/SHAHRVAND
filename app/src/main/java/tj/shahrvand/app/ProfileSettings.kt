@@ -475,6 +475,11 @@ internal fun ShahrvandSettingsDialog(
     var changingPassword by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var accountAction by remember { mutableStateOf("") }
+    var actionPassword by remember { mutableStateOf("") }
+    var actionBusy by remember { mutableStateOf(false) }
+    var actionError by remember { mutableStateOf("") }
+    var recoveryCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var messageIsError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -798,6 +803,13 @@ internal fun ShahrvandSettingsDialog(
                         "This clears local points and mission progress only. Your account and server data remain."),
                         color = ProfileMuted, fontSize = 10.sp, lineHeight = 15.sp)
 
+                    OutlinedButton(onClick = { accountAction = "recovery"; actionPassword = ""; actionError = ""; recoveryCode = "" }, modifier = Modifier.fillMaxWidth()) {
+                        Text(profileTr(language,"Рамзи барқарорсозӣ","Код восстановления","Recovery code"))
+                    }
+                    OutlinedButton(onClick = { accountAction = "delete"; actionPassword = ""; actionError = "" }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                        Text(profileTr(language,"Нест кардани ҳисоб ва маълумот","Удалить аккаунт и данные","Delete account and data"))
+                    }
                     OutlinedButton(
                         onClick = { showSignOutConfirm = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -811,6 +823,42 @@ internal fun ShahrvandSettingsDialog(
                 }
             }
         }
+    }
+
+    if (accountAction.isNotBlank()) {
+        val deleting = accountAction == "delete"
+        AlertDialog(onDismissRequest = { if (!actionBusy) { accountAction = ""; actionPassword = ""; recoveryCode = "" } },
+            title = { Text(if (deleting) profileTr(language,"Ҳисобро пурра нест кунем?","Удалить аккаунт навсегда?","Permanently delete account?") else profileTr(language,"Рамзи яккаратаи барқарорсозӣ","Одноразовый код восстановления","One-time recovery code")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (deleting) profileTr(language,"Ҳисоб, ёддоштҳо, молия ва натиҷаҳо аз сервер нест мешаванд. Ин амал баргардонида намешавад.","Аккаунт, заметки, финансы и результаты будут удалены с сервера без возможности отмены.","Account, notes, finances and results will be deleted from the server. This cannot be undone.")
+                    else profileTr(language,"Рамзро дар ҷои бехатар нигоҳ дор. Рамзи нав рамзи пешинаро бекор мекунад. Ба касе нафирист.","Храни код в безопасном месте. Новый код отменяет прежний. Никому не отправляй.","Keep the code somewhere safe. A new code replaces the old one. Never share it."))
+                    if (recoveryCode.isNotBlank()) {
+                        androidx.compose.foundation.text.selection.SelectionContainer { Text(recoveryCode.chunked(8).joinToString("-"),fontWeight=FontWeight.Bold) }
+                    } else OutlinedTextField(actionPassword,{actionPassword=it;actionError=""},singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(profileTr(language,"Пароли ҷорӣ","Текущий пароль","Current password"))},enabled=!actionBusy)
+                    if(actionError.isNotBlank()) Text(actionError,color=MaterialTheme.colorScheme.error)
+                    if(actionBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(enabled=!actionBusy && (recoveryCode.isNotBlank() || actionPassword.isNotBlank()),onClick={
+                    if(recoveryCode.isNotBlank()) { accountAction=""; recoveryCode="" } else scope.launch {
+                        actionBusy=true;actionError=""
+                        try {
+                            if(deleting) {
+                                SupabaseAuthRepository.deleteAccount(getAccessToken(),actionPassword).getOrThrow()
+                                accountAction="";actionPassword="";onSignOut()
+                            } else {
+                                recoveryCode=SupabaseAuthRepository.createRecoveryCode(getAccessToken(),actionPassword).getOrThrow()
+                                actionPassword=""
+                            }
+                        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                        catch(e:Exception) { actionError=e.message ?: "Error" }
+                        finally { actionBusy=false }
+                    }
+                }) { Text(if(recoveryCode.isNotBlank()) profileTr(language,"Тайёр","Готово","Done") else if(deleting) profileTr(language,"Нест кардан","Удалить","Delete") else profileTr(language,"Сохтани рамз","Создать код","Create code")) }
+            },
+            dismissButton = { TextButton(enabled=!actionBusy,onClick={accountAction="";actionPassword="";recoveryCode=""}) { Text(profileTr(language,"Пӯшидан","Закрыть","Close")) } })
     }
 
     if (showSignOutConfirm) {

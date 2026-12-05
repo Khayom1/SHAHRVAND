@@ -730,6 +730,8 @@ private fun ShahrvandApp() {
                 refreshToken = ""
                 expiresAt = 0L
                 financeEntries = emptyList()
+                achievementSummary = null
+                achievementSummaryLoading = true
                 nickname = ""
                 accountFirstName = ""
                 accountLastName = ""
@@ -1503,6 +1505,8 @@ private fun AuthScreen(
     onAuthenticated: (ShahrvandAccount) -> Unit
 ) {
     var isRegister by remember { mutableStateOf(true) }
+    var recoveryMode by remember { mutableStateOf(false) }
+    var recoveryCode by remember { mutableStateOf("") }
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var ageText by remember { mutableStateOf("") }
@@ -1540,7 +1544,7 @@ private fun AuthScreen(
                                     selected = isRegister == register,
                                     enabled = !loading,
                                     role = Role.Tab
-                                ) { isRegister = register; errorText = "" }
+                                ) { isRegister = register; recoveryMode = false; errorText = "" }
                                 .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1560,6 +1564,11 @@ private fun AuthScreen(
                     supportingText = if (isRegister) ({ Text(tr(language, "4–24 аломат; a–z, 0–9, нуқта, _ ё -", "4–24 символа; a–z, 0–9, точка, _ или -", "4–24 characters; a–z, 0–9, dot, _ or -")) }) else null)
                 OutlinedTextField(password, { password = it; errorText = "" }, Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), label = { Text(tr(language, "Парол", "Пароль", "Password")) })
+                if (!isRegister && recoveryMode) {
+                    OutlinedTextField(recoveryCode,{recoveryCode=it.take(60)},Modifier.fillMaxWidth(),singleLine=true,
+                        label={Text(tr(language,"Рамзи барқарорсозӣ","Код восстановления","Recovery code"))})
+                    Text(tr(language,"Дар майдони парол пароли навро ворид кун.","В поле пароля введи новый пароль.","Enter a new password in the password field."),color=Muted,fontSize=12.sp)
+                }
                 val visibleError = errorText.ifBlank { externalError }
                 if (visibleError.isNotBlank()) {
                     Text(visibleError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 17.sp)
@@ -1569,6 +1578,13 @@ private fun AuthScreen(
                     loading = true
                     errorText = ""
                     scope.launch {
+                        if (!isRegister && recoveryMode) {
+                            val reset = SupabaseAuthRepository.recoverAccount(login,recoveryCode,password)
+                            loading=false
+                            reset.onSuccess { recoveryMode=false; recoveryCode=""; errorText=tr(language,"Парол иваз шуд. Бо пароли нав ворид шав.","Пароль изменён. Войди с новым паролем.","Password changed. Sign in with the new password.") }
+                                .onFailure { errorText=it.message ?: "Error" }
+                            return@launch
+                        }
                         val result = if (isRegister) {
                             val age = ageText.toIntOrNull()
                             if (age == null) Result.failure(IllegalArgumentException("Синну солро дуруст ворид кунед."))
@@ -1579,10 +1595,13 @@ private fun AuthScreen(
                     }
                 }, enabled = !loading, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(13.dp)) {
                     if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (isRegister) tr(language, "Сохтани ҳисоб", "Создать аккаунт", "Create account") else tr(language, "Ворид шудан", "Войти", "Sign in"), fontWeight = FontWeight.Bold)
+                    else Text(if (isRegister) tr(language, "Сохтани ҳисоб", "Создать аккаунт", "Create account") else if(recoveryMode) tr(language,"Барқарор кардан","Восстановить","Recover") else tr(language, "Ворид шудан", "Войти", "Sign in"), fontWeight = FontWeight.Bold)
+                }
+                if(!isRegister) TextButton(enabled=!loading,onClick={recoveryMode=!recoveryMode;recoveryCode="";password="";errorText=""}) {
+                    Text(if(recoveryMode) tr(language,"Ба воридшавӣ","К входу","Back to sign in") else tr(language,"Паролро фаромӯш кардам","Забыл пароль","Forgot password"))
                 }
                 TextButton(
-                    onClick = { isRegister = !isRegister; errorText = "" },
+                    onClick = { isRegister = !isRegister; recoveryMode=false; errorText = "" },
                     enabled = !loading
                 ) {
                     Text(

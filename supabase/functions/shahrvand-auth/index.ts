@@ -99,12 +99,12 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = typeof input.action === "string" &&
-    ["register", "login", "update_profile", "change_password"].includes(input.action)
+    ["register", "login", "update_profile", "change_password", "delete_account", "create_recovery", "recover_account"].includes(input.action)
     ? input.action
     : null;
   if (!action) return json({ error: "INVALID_ACTION" }, 400, origin);
 
-  if (action === "update_profile" || action === "change_password") {
+  if (["update_profile", "change_password", "delete_account", "create_recovery"].includes(action)) {
     const authorization = req.headers.get("authorization") ?? "";
     const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
     if (!token) return json({ error: "INVALID_SESSION" }, 401, origin);
@@ -114,6 +114,26 @@ Deno.serve(async (req: Request) => {
       const { data: authData, error: authError } = await admin.auth.getUser(token);
       const user = authData.user;
       if (authError || !user) return json({ error: "INVALID_SESSION" }, 401, origin);
+
+      if (action === "delete_account" || action === "create_recovery") {
+        const password = typeof input.current_password === "string" ? input.current_password : "";
+        if (!user.email || password.length < 8 || password.length > 128) return json({error:"INVALID_PASSWORD"},400,origin);
+        const {data: proof,error: proofError} = await publicClient.auth.signInWithPassword({email:user.email,password});
+        if (proofError || proof.user?.id !== user.id || !proof.session) return json({error:"INVALID_CURRENT_PASSWORD"},401,origin);
+        if (action === "create_recovery") {
+          const bytes = crypto.getRandomValues(new Uint8Array(24));
+          const code = Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+          const {error} = await admin.rpc("shahrvand_set_recovery_code",{p_user_id:user.id,p_hash:await sha256(code)});
+          await publicClient.auth.signOut({scope:"local"});
+          if (error) return json({error:"RECOVERY_SETUP_FAILED"},500,origin);
+          return json({ok:true,recovery_code:code},200,origin);
+        }
+        const {error: revokeError} = await admin.auth.admin.signOut(proof.session.access_token,"global");
+        if (revokeError) return json({error:"ACCOUNT_DELETE_FAILED"},503,origin);
+        const {error: deleteError} = await admin.auth.admin.deleteUser(user.id);
+        if (deleteError) return json({error:"ACCOUNT_DELETE_FAILED"},503,origin);
+        return json({ok:true},200,origin);
+      }
 
       if (action === "change_password") {
         const currentPassword = typeof input.current_password === "string" ? input.current_password : "";
@@ -264,7 +284,7 @@ Deno.serve(async (req: Request) => {
       "shahrvand_check_auth_rate_limit",
       {
         p_ip_hash: ipHash,
-        p_action: action,
+        p_action: action === "register" ? "register" : "login",
         p_limit: action === "register" ? 5 : 10,
       },
     );
@@ -277,6 +297,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const email = emailForLogin(login);
+
+    if (action === "recover_account") {
+      const code = typeof input.recovery_code === "string" ? input.recovery_code.trim().toLowerCase().replace(/\s|-/g,"") : "";
+      if (!/^[0-9a-f]{48}$/.test(code)) return json({error:"INVALID_RECOVERY"},401,origin);
+      const {data: profile,error: lookupError} = await admin.from("shahrvand_profiles").select("id").eq("login",login).maybeSingle();
+      if (lookupError || !profile) return json({error:"INVALID_RECOVERY"},401,origin);
+      const {data: consumed,error: consumeError} = await admin.rpc("shahrvand_consume_recovery_code",{p_user_id:profile.id,p_hash:await sha256(code)});
+      if (consumeError || consumed !== true) return json({error:"INVALID_RECOVERY"},401,origin);
+      const {error: updateError} = await admin.auth.admin.updateUserById(profile.id,{password});
+      if (updateError) return json({error:"RECOVERY_FAILED"},503,origin);
+      const {data: signed,error: signError} = await publicClient.auth.signInWithPassword({email,password});
+      if (signError || !signed.session || signed.user?.id !== profile.id) return json({error:"RECOVERY_FAILED"},503,origin);
+      const {error: revokeError} = await admin.auth.admin.signOut(signed.session.access_token,"global");
+      if (revokeError) return json({error:"RECOVERY_FAILED"},503,origin);
+      return json({ok:true},200,origin);
+    }
 
     if (action === "register") {
       const firstName = input.first_name;
