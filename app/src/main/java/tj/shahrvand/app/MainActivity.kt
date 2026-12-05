@@ -366,8 +366,8 @@ private fun ShahrvandApp() {
         }
     }
 
-    LaunchedEffect(ageBand) {
-        if (ageBand == "18_plus") {
+    LaunchedEffect(ageBand, isAuthenticated) {
+        if (isAuthenticated && ageBand == "18_plus") {
             isLoadingCatalog = true
             catalogStatus = tr(language,
                 "Миссияҳо аз сервер санҷида мешаванд…",
