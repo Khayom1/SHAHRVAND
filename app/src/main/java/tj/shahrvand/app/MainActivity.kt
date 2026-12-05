@@ -152,6 +152,7 @@ private fun ShahrvandApp() {
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE) }
     val tokenStorage = remember(context, prefs) { AuthTokenStorage(context, prefs) }
     val refreshCoordinator = remember { AuthSessionRefreshCoordinator<ShahrvandTokens>() }
+    val scope = rememberCoroutineScope()
 
     var language by remember { mutableStateOf(prefs.getString("language", "tg") ?: "tg") }
     var ageBand by remember { mutableStateOf(prefs.getString("age_band", null)) }
