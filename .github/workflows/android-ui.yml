@@ -50,6 +50,12 @@ jobs:
         run: gradle :app:testPlayDebugUnitTest :app:compilePlayDebugKotlin :app:lintPlayDebug
       - name: Test backend account lifecycle
         run: node scripts/backend-smoke.mjs
+      - name: Enable emulator acceleration when available
+        run: |
+          if [[ -c /dev/kvm ]]; then
+            sudo chmod u+rw /dev/kvm
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+          fi
       - name: Run Compose account and offline planner smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -61,7 +67,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
           disable-animations: true
           script: bash scripts/android-ui-offline.sh
       - name: Build reviewed test candidate
