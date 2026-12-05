@@ -46,7 +46,7 @@ The Play variant is multi-ABI. Direct optimized APK output is ARM64-only; a univ
 
 ## Server and data
 
-Supabase is used for account authentication, profiles, personal space, interest selection, activity sessions, sleep rewards, achievements, leaderboards, and the public mission catalogue. User-specific rows use RLS in the reviewed migrations. The Android build contains the Supabase URL and publishable key only; service credentials belong in Edge Function secrets.
+Supabase is used for account authentication, profiles, personal space, interest selection, activity sessions, sleep rewards, personal achievements and the public mission catalogue (public leaderboard RPC access is disabled on the new backend). User-specific rows use RLS in the reviewed migrations. The Android build contains the Supabase URL and publishable key only; service credentials belong in Edge Function secrets.
 
 Activity XP and sleep XP are server-authoritative. GPS evidence submits derived metrics and a route hash, not raw coordinates. Pose evidence submits derived metrics, not images/video. Eligible automatic Samsung Health sleep rewards submit date/timestamps/source metadata; sleep stages are not submitted.
 

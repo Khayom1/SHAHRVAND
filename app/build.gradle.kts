@@ -16,8 +16,8 @@ android {
         versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "SUPABASE_URL", "\"https://bgfcpnlxztziigrsyuqp.supabase.co\"")
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_EZp3LgM4zcqtFKBUkphGaQ_FmWpyOWz\"")
+        buildConfigField("String", "SUPABASE_URL", "\"https://midxfxdrzxmlwuphdpeq.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_fnHMOIE2ts4h22lLHMwiHg_9g-mAVVh\"")
     }
 
     // Keep the Google Play package multi-ABI. The direct-install variant is

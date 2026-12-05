@@ -184,7 +184,21 @@ private fun ShahrvandApp() {
     // Android Keystore access and encrypted preference I/O must not block first composition.
     LaunchedEffect(tokenStorage) {
         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { tokenStorage.load() }
+            runCatching {
+                // Access/refresh tokens belong to the project that issued them.
+                // Never send a previous project's credentials to a new backend.
+                if (prefs.getString("auth_backend_url", null) != BuildConfig.SUPABASE_URL) {
+                    tokenStorage.clear()
+                    check(prefs.edit()
+                        .putBoolean("auth_signed_in", false)
+                        .remove("auth_user_id")
+                        .putString("auth_backend_url", BuildConfig.SUPABASE_URL)
+                        .commit()) { "Could not reset the previous backend session" }
+                    null
+                } else {
+                    tokenStorage.load()
+                }
+            }
         }
         val tokens = result.getOrNull()
         accessToken = tokens?.accessToken.orEmpty()
