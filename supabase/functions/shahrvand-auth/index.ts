@@ -168,7 +168,7 @@ Deno.serve(async (req: Request) => {
       if (!validName(firstName) || !validOptionalName(lastName)) {
         return json({ error: "INVALID_NAME" }, 400, origin);
       }
-      if (!Number.isInteger(age) || age < 7 || age > 120) {
+      if (!Number.isInteger(age) || age < 18 || age > 120) {
         return json({ error: "INVALID_AGE" }, 400, origin);
       }
       if (!/^[a-z0-9][a-z0-9._-]{3,23}$/.test(nextLogin)) {
@@ -322,7 +322,7 @@ Deno.serve(async (req: Request) => {
       if (!validName(firstName) || !validOptionalName(lastName)) {
         return json({ error: "INVALID_NAME" }, 400, origin);
       }
-      if (!Number.isInteger(age) || age < 7 || age > 120) {
+      if (!Number.isInteger(age) || age < 18 || age > 120) {
         return json({ error: "INVALID_AGE" }, 400, origin);
       }
 

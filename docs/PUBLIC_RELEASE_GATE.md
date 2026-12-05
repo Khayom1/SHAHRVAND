@@ -15,3 +15,6 @@ Status: NOT approved for public production distribution. Existing Android versio
 - Ensure health and location features remain optional, collect only necessary evidence, and do not contribute to public rankings. Review minor eligibility.
 - Pass Android unit and instrumented tests, validate on real devices, verify signed release artifact and privacy disclosures. Debug-signed artifacts are not production releases.
 - Publish actual support/contact process and review applicable local legal requirements; update press status only after release approval.
+
+## Account controls and packaging gate
+Online account registration is temporarily limited to adults (18+) until a reviewed minor consent process exists; a local guest checklist is available without registration. Password-confirmed deletion and one-time recovery code are implemented; SQL tests passed, but verify the full HTTP and device journeys. Release APK packaging is manual and must follow successful verification and documented publication approval.

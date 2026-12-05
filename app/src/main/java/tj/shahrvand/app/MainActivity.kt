@@ -160,6 +160,7 @@ private fun ShahrvandApp() {
     var refreshToken by remember { mutableStateOf("") }
     var expiresAt by remember { mutableLongStateOf(0L) }
     var isAuthenticated by remember { mutableStateOf(false) }
+    var guestMode by remember { mutableStateOf(false) }
     var tokenStorageReady by remember { mutableStateOf(false) }
     var authErrorMessage by remember { mutableStateOf("") }
 
@@ -419,6 +420,11 @@ private fun ShahrvandApp() {
         return
     }
 
+    if (!isAuthenticated && guestMode) {
+        LocalGuestScreen(language, today, context.getSharedPreferences("shahrvand_guest", android.content.Context.MODE_PRIVATE)) { guestMode = false }
+        return
+    }
+
     if (!isAuthenticated) {
         CompositionLocalProvider(
             LocalDensity provides scaledDensity,
@@ -427,7 +433,8 @@ private fun ShahrvandApp() {
         AuthScreen(
             language = language,
             onLanguage = ::changeLanguage,
-            externalError = authErrorMessage
+            externalError = authErrorMessage,
+            onGuest = { guestMode = true }
         ) { account ->
             val stored = runCatching {
                 tokenStorage.save(AuthTokenSession(account.accessToken, account.refreshToken, account.expiresAt))
@@ -1502,6 +1509,7 @@ private fun AuthScreen(
     language: String,
     onLanguage: (String) -> Unit,
     externalError: String,
+    onGuest: () -> Unit,
     onAuthenticated: (ShahrvandAccount) -> Unit
 ) {
     var isRegister by remember { mutableStateOf(true) }
@@ -1554,6 +1562,7 @@ private fun AuthScreen(
                     }
                 }
                 if (isRegister) {
+                    Text(tr(language,"Ҳисоби онлайн: 18+. Барои синни дигар ҳолати бе ҳисоб дастрас аст.","Онлайн-аккаунт: 18+. Для других возрастов доступен режим без аккаунта.","Online account: 18+. Other ages can use guest mode."),color=Muted,fontSize=12.sp)
                     OutlinedTextField(firstName, { firstName = it.take(60); errorText = "" }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(language, "Ном", "Имя", "First name")) })
                     OutlinedTextField(lastName, { lastName = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(language, "Насаб (ихтиёрӣ)", "Фамилия (необязательно)", "Last name (optional)")) })
                     OutlinedTextField(ageText, { ageText = it.filter(Char::isDigit).take(3); errorText = "" }, Modifier.fillMaxWidth(), singleLine = true,
@@ -1617,10 +1626,38 @@ private fun AuthScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+                OutlinedButton(onClick=onGuest,enabled=!loading,modifier=Modifier.fillMaxWidth()) {
+                    Text(tr(language,"Бе ҳисоб истифода баред","Продолжить без аккаунта","Continue without an account"))
+                }
                 Text(tr(language, "Маълумоти профил дар Supabase нигоҳ дошта мешавад. Парол танҳо тавассути Supabase Auth ҳифз мешавад.", "Данные профиля хранятся в Supabase. Пароль защищён Supabase Auth.", "Your profile is stored in Supabase. Passwords are handled by Supabase Auth."), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
         Spacer(Modifier.height(12.dp))
         Text("SHAHRVAND • " + tr(language, "Ҳисоби ягонаи корбар", "Единый аккаунт пользователя", "One user account"), color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun LocalGuestScreen(language: String, today: String, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
+    var completed by remember(today) { mutableStateOf(prefs.getStringSet(today, emptySet())?.toSet() ?: emptySet()) }
+    LaunchedEffect(today) {
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it != today }.forEach { edit.remove(it) }
+        edit.apply()
+    }
+    val month = LocalDate.parse(today).monthValue
+    Column(Modifier.fillMaxSize().shahrvandCanvas().padding(16.dp)) {
+        TextButton(onClick=onBack) { Text(tr(language,"‹ Ба воридшавӣ","‹ К входу","‹ Back to sign in")) }
+        BrandHeader(tr(language,"Рушди шахсӣ","Личное развитие","Personal growth"),tr(language,"Бе ҳисоб · танҳо дар телефон","Без аккаунта · только на устройстве","No account · on-device only"))
+        Text(tr(language,"Вазифаҳо ихтиёрӣ ҳастанд. Маълумот ба сервер намеравад. Барои қайдҳо ва пешрафти онлайн ҳисоби калонсолон лозим аст.","Задания добровольные. Данные не отправляются на сервер. Для онлайн-прогресса нужен аккаунт взрослого.","Habits are optional. Nothing is sent to the server. Online progress requires an adult account."),color=Muted,fontSize=12.sp,modifier=Modifier.padding(vertical=10.dp))
+        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
+            items(builtInMissions.filter { when(it.id) { "v2_winter" -> month in listOf(12,1,2); "v2_summer" -> month in 6..8; else -> true } },key={it.id}) { mission ->
+                MissionCard(language,mission,mission.id in completed) {
+                    completed=completed+mission.id
+                    prefs.edit().putStringSet(today,completed).apply()
+                }
+            }
+            item { OutlinedButton(onClick={completed=emptySet();prefs.edit().clear().apply()}) { Text(tr(language,"Пок кардани қайдҳои маҳаллӣ","Очистить локальные отметки","Clear local checklist")) } }
+        }
     }
 }

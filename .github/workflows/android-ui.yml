@@ -2,6 +2,11 @@ name: SHAHRVAND v1 Android CI
 
 on:
   workflow_dispatch:
+    inputs:
+      package_candidate:
+        description: "Build test APK/AAB only after review and verification (not production signing)"
+        type: boolean
+        default: false
   push:
     branches:
       - "release/**"
@@ -41,8 +46,10 @@ jobs:
           grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' app/src/main/AndroidManifest.xml
           ! grep -E 'putString\("(access_token|refresh_token)"' app/src/main/java/tj/shahrvand/app/MainActivity.kt
-      - name: Run unit tests and assemble optimized ARM64 APK and Play App Bundle
-        run: gradle :app:testPlayDebugUnitTest :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease
+      - name: Run unit tests and compile Android
+        run: gradle :app:testPlayDebugUnitTest :app:compilePlayDebugKotlin
+      - name: Test backend account lifecycle
+        run: node scripts/backend-smoke.mjs
       - name: Run Compose auth accessibility smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -57,7 +64,11 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           script: gradle :app:connectedPlayDebugAndroidTest
+      - name: Build reviewed test candidate
+        if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
+        run: gradle :app:assembleDirectOptimized :app:assembleUniversalOptimized :app:bundlePlayRelease
       - name: Report optimized APK size
+        if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
         run: |
           echo "### Optimized ARM64 APK" >> "$GITHUB_STEP_SUMMARY"
           du -h app/build/outputs/apk/direct/optimized/app-direct-optimized.apk | tee -a "$GITHUB_STEP_SUMMARY"
@@ -66,18 +77,21 @@ jobs:
           echo "### Multi-ABI Google Play App Bundle" >> "$GITHUB_STEP_SUMMARY"
           du -h app/build/outputs/bundle/playRelease/app-play-release.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload optimized ARM64 installable APK
+        if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
         uses: actions/upload-artifact@v7
         with:
           name: shahrvand-v1-optimized-arm64-apk
           path: app/build/outputs/apk/direct/optimized/app-direct-optimized.apk
           if-no-files-found: error
       - name: Upload universal installable APK for all Android ABIs
+        if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
         uses: actions/upload-artifact@v7
         with:
           name: shahrvand-v1-universal-optimized-apk
           path: app/build/outputs/apk/universal/optimized/app-universal-optimized.apk
           if-no-files-found: error
       - name: Upload multi-ABI release AAB for Google Play
+        if: github.event_name == 'workflow_dispatch' && inputs.package_candidate
         uses: actions/upload-artifact@v7
         with:
           name: shahrvand-v1-release-aab
