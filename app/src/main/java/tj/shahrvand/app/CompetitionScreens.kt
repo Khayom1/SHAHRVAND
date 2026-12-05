@@ -115,6 +115,12 @@ object SupabaseCompetitionRepository {
         if (!o.optBoolean("ok")) throw IllegalStateException("Вазифа тасдиқ нашуд.")
         return o.optInt("xp_awarded")
     }
+    suspend fun dailyQuiz(token: String): JSONObject =
+        JSONObject(call("/rest/v1/rpc/shahrvand_get_daily_quiz", "POST", token, JSONObject()))
+    suspend fun submitDailyQuiz(token: String, id: String, option: Int): JSONObject =
+        JSONObject(call("/rest/v1/rpc/shahrvand_submit_daily_quiz", "POST", token,
+            JSONObject().put("p_task_id", id).put("p_option", option)))
+
     suspend fun myAchievements(token: String): AchievementSummary {
         val raw = call("/rest/v1/rpc/shahrvand_get_my_achievements", "POST", token, JSONObject())
         val result = JSONObject(raw)
@@ -296,4 +302,69 @@ private fun achievementSymbol(code: String): String = when(code) {
     "expert_50" -> "🏆"
     "legend_100" -> "👑"
     else -> "🏅"
+}
+
+@Composable
+fun DailyKnowledgeCard(language: String, day: String, getAccessToken: suspend () -> String) {
+    var quiz by remember(day) { mutableStateOf<JSONObject?>(null) }
+    var selected by remember(day) { mutableIntStateOf(-1) }
+    var loading by remember(day) { mutableStateOf(true) }
+    var error by remember(day) { mutableStateOf(false) }
+    var refresh by remember(day) { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    fun localized(value: JSONObject?): String =
+        value?.optString(language)?.takeIf { it.isNotBlank() } ?: value?.optString("tg").orEmpty()
+    LaunchedEffect(day, refresh) {
+        loading = true; error = false
+        try { quiz = SupabaseCompetitionRepository.dailyQuiz(getAccessToken()) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { error = true }
+        finally { loading = false }
+    }
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.surface),
+        border = BorderStroke(1.dp, LocalShahrvandPalette.current.border)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(cTr(language, "Саволи рӯз", "Вопрос дня", "Question of the day"),
+                fontWeight = FontWeight.Bold, fontSize = 18.sp, color = C_NavyText)
+            Text(cTr(language, "Як ҷавоб · 10 XP барои ҷавоби дуруст · бе рейтинг",
+                "Одна попытка · 10 XP за верный ответ · без рейтинга",
+                "One attempt · 10 XP for a correct answer · no ranking"), color = C_Muted, fontSize = 12.sp)
+            val q = quiz
+            if (q != null) {
+                Text(localized(q.optJSONObject("question")), fontWeight = FontWeight.SemiBold, color = C_NavyText)
+                val answered = q.optBoolean("answered")
+                val allOptions = q.optJSONObject("options")
+                val options = allOptions?.optJSONArray(language) ?: allOptions?.optJSONArray("tg")
+                for (i in 0 until (options?.length() ?: 0)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = (if (answered) q.optInt("selected", -1) else selected) == i,
+                            enabled = !answered && !loading, onClick = { selected = i })
+                        Text(options?.optString(i).orEmpty(), modifier = Modifier.weight(1f), color = C_NavyText)
+                    }
+                }
+                if (answered) {
+                    Text(if (q.optBoolean("correct")) cTr(language,"Дуруст! +10 XP","Верно! +10 XP","Correct! +10 XP")
+                        else cTr(language,"Имрӯз XP нест. Аз шарҳ омӯз.","Сегодня без XP. Изучи объяснение.","No XP today. Learn from the explanation."),
+                        color = C_NavyText, fontWeight = FontWeight.Bold)
+                    Text(localized(q.optJSONObject("explanation")), color = C_Muted)
+                } else {
+                    Button(enabled = selected in 0..2 && !loading, onClick = {
+                        scope.launch {
+                            loading = true; error = false
+                            try { quiz = SupabaseCompetitionRepository.submitDailyQuiz(getAccessToken(), q.optString("id"), selected) }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) { error = true }
+                            finally { loading = false }
+                        }
+                    }) { Text(cTr(language,"Санҷидани ҷавоб","Проверить ответ","Check answer")) }
+                }
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (error) {
+                Text(cTr(language,"Савол дастрас нест. Амалҳои шахсӣ офлайн кор мекунанд.","Вопрос недоступен. Личные дела работают офлайн.","Question unavailable. Personal habits work offline."), color = C_Muted)
+                OutlinedButton(onClick = { refresh++ }) { Text(cTr(language,"Аз нав","Повторить","Retry")) }
+            }
+        }
+    }
 }

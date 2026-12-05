@@ -122,34 +122,15 @@ data class Mission(
 }
 
 private val builtInMissions = listOf(
-    Mission("read_10", "10 дақиқа китоб хон", "Читай 10 минут", "Read for 10 minutes",
-        "Китоб ё матни омӯзиширо интихоб кун ва 10 дақиқа оромона бихон.",
-        "Выбери книгу или обучающий текст и спокойно читай 10 минут.",
-        "Choose a book or learning text and read calmly for 10 minutes.", "learning", "📚", 10),
-    Mission("learn_one", "Як чизи нав омӯз", "Узнай что-то новое", "Learn one new thing",
-        "Як мафҳум, калима ё малакаи навро омӯз ва онро бо суханони худ шарҳ деҳ.",
-        "Узнай новое понятие, слово или навык и объясни его своими словами.",
-        "Learn a new idea, word, or skill and explain it in your own words.", "learning", "💡", 10),
-    Mission("help_home", "Дар хона ёрӣ расон", "Помоги дома", "Help at home",
-        "Як кори хурди хонагиро бо мувофиқаи калонсолон иҷро кун.",
-        "Выполни небольшое домашнее дело по согласованию со взрослым.",
-        "Do a small household task with an adult’s agreement.", "kindness", "🤝", 15),
-    Mission("kind_word", "Сухани нек бигӯ", "Скажи доброе слово", "Say something kind",
-        "Ба касе сухани самимӣ ва эҳтиромона бигӯ. Ҳеҷ касро маҷбур накун.",
-        "Скажи кому-нибудь искренние и уважительные слова. Никого не принуждай.",
-        "Say something sincere and respectful to someone. Do not pressure anyone.", "kindness", "💛", 10),
-    Mission("water_plant", "Ба растанӣ об деҳ", "Полей растение", "Water a plant",
-        "Ба гул ё растании хона об деҳ; миқдори мувофиқро нигоҳ дор.",
-        "Полей домашний цветок или растение, не переливая его.",
-        "Water a home plant without overwatering it.", "nature", "🌱", 10),
-    Mission("clean_space", "Ҷойи худро тоза кун", "Убери своё место", "Tidy your space",
-        "Мизи корӣ ё ҷои шахсии худро ба тартиб дарор. Барои корҳои берунӣ аз калонсол иҷозат пурс.",
-        "Наведи порядок на своём столе или личном месте. Для работ на улице сначала спроси взрослого.",
-        "Tidy your desk or personal space. Ask an adult before doing anything outdoors.", "community", "🧹", 15),
-    Mission("focus_5", "5 дақиқа диққатро ҷамъ кун", "Сосредоточься на 5 минут", "Focus for 5 minutes",
-        "Як кори ором ва фоиданокро панҷ дақиқа бе парешонӣ анҷом деҳ.",
-        "Пять минут спокойно занимайся одним полезным делом без отвлечений.",
-        "Spend five calm minutes on one useful task without distractions.", "wellbeing", "🎯", 10)
+    Mission("v2_plan", "Се кори муҳим", "Три важных дела", "Three priorities", "Се кори воқеиро барои имрӯз навис. Якеашро аввал оғоз кун.", "Запиши три реальных дела и начни с одного.", "Write three realistic priorities and start one.", "wellbeing", "📝", 5),
+    Mission("v2_learn", "10 дақиқа дониш", "10 минут знаний", "10 minutes of learning", "Матни дарсӣ ё китоби дастрасро хон ва як фикрашро бо суханони худ шарҳ деҳ.", "Прочитай доступный учебный текст или книгу и объясни одну мысль своими словами.", "Read an available study text or book and explain one idea in your own words.", "learning", "📚", 5),
+    Mission("v2_help", "Ёрӣ бо розигӣ", "Помощь с согласия", "Help with consent", "Аз аҳли хона пурс, ки кадом кори сабуку бехатарро карда метавонӣ. Ёрӣ ихтиёрӣ аст.", "Спроси дома, какое лёгкое безопасное дело можно сделать. Помощь добровольна.", "Ask at home what small safe task would help. Helping is voluntary.", "kindness", "🤝", 5),
+    Mission("v2_spend", "Хароҷоти имрӯз", "Расходы сегодня", "Today's spending", "Агар харид доштӣ, маблағашро барои худ қайд кун. Агар надоштӣ, ин вазифаро гузар.", "Если были покупки, запиши сумму для себя. Если нет, пропусти.", "If you made a purchase, note the amount privately. Otherwise skip.", "learning", "💰", 5),
+    Mission("v2_digital", "Амнияти телефон", "Безопасность телефона", "Phone safety", "Як танзими махфият ё қулфи экранро санҷ. Рамзро ба касе надеҳ.", "Проверь настройку приватности или блокировку экрана. Не сообщай код.", "Review a privacy setting or screen lock. Never share your code.", "learning", "🔒", 5),
+    Mission("v2_move", "Ҳаракати ихтиёрӣ", "Добровольное движение", "Optional movement", "Агар худро хуб ҳис мекунӣ, чанд дақиқа бо суръати бароҳат ҳаракат кун. Агар лозим бошад, нишаста ё дар хона; дард ё хастагӣ — сабаби гузаштан аст.", "Если самочувствие позволяет, несколько минут двигайся в удобном темпе, сидя или дома при необходимости. При боли или усталости пропусти.", "If you feel well, move comfortably for a few minutes, seated or indoors if needed. Skip if tired or in pain.", "wellbeing", "🌿", 5),
+    Mission("v2_winter", "Омодагӣ ба рӯзи сард", "Подготовка к холоду", "Prepare for a cold day", "Пеш аз баромадан ҳолати роҳ ва либоси мувофиқро санҷ. Агар роҳ хатарнок бошад, вазифаро дар хона иҷро кун.", "Перед выходом проверь состояние дороги и одежду. Если путь опасен, оставайся дома.", "Before going out, check the route and suitable clothing. Stay indoors if travel is unsafe.", "wellbeing", "🧣", 5),
+    Mission("v2_summer", "Нақша барои гармӣ", "План на жару", "Plan for heat", "Агар берун гарм бошад, вақти салқинро интихоб кун ва оби дастрас дошта бош. Агар лозим бошад, дар хона мон.", "Если жарко, выбери прохладное время и имей доступ к воде. При необходимости останься дома.", "If it's hot, choose a cooler time and have access to water. Stay indoors if needed.", "wellbeing", "☀️", 5),
+    Mission("v2_community", "Муҳити тоза", "Чистое пространство", "Clean surroundings", "Ҷои шахсии худ ё кори сабуки хонагиро ба тартиб дарор. Ба партовҳои хатарнок ё асбоби барқ даст нарасон.", "Приведи в порядок личное место или выполни лёгкое домашнее дело. Не трогай опасные отходы и электроприборы.", "Tidy your own space or do a light household task. Do not touch hazardous waste or electrical equipment.", "community", "🧹", 5)
 )
 
 private fun categoryTitle(lang: String, category: String): String = when (category) {
@@ -575,28 +556,7 @@ private fun ShahrvandApp() {
                             SleepTrackingScreen(
                                 language = language,
                                 age = accountAge,
-                                onReward = { date, startedAt, endedAt, sourcePackage, isManual ->
-                                    val awarded = SupabaseSleepRepository.award(
-                                        token = getValidAccessToken(),
-                                        wakeDate = date,
-                                        startedAt = startedAt,
-                                        endedAt = endedAt,
-                                        sourcePackage = sourcePackage,
-                                        isManual = isManual
-                                    )
-                                    if (awarded) {
-                                        val summary = SupabaseCompetitionRepository.myAchievements(getValidAccessToken())
-                                        totalXp = summary.totalXp
-                                        totalCompleted = summary.verifiedTasks
-                                        achievementSummary = summary
-                                        achievementSummaryLoading = false
-                                        prefs.edit()
-                                            .putInt("total_xp", summary.totalXp)
-                                            .putInt("total_completed", summary.verifiedTasks)
-                                            .apply()
-                                    }
-                                    awarded
-                                }
+                                onReward = { _, _, _, _, _ -> false }
                             )
                         }
                     }
@@ -621,7 +581,16 @@ private fun ShahrvandApp() {
                         }
                     )
                 }
-                1 -> DailyActivitiesScreen(language, ::getValidAccessToken)
+                1 -> MissionsScreen(
+                    language, missions.filter {
+                        val month = LocalDate.parse(today).monthValue
+                        when (it.id) {
+                            "v2_winter" -> month in listOf(12, 1, 2)
+                            "v2_summer" -> month in 6..8
+                            else -> true
+                        }
+                    }, completedToday, ::finishMission, today, ::getValidAccessToken
+                )
                 2 -> PersonalProgressScreen(language, achievementSummary, achievementSummaryLoading) {
                     if (!achievementSummaryLoading) {
                         achievementSummaryLoading = true
@@ -1228,17 +1197,20 @@ private fun MissionsScreen(
     language: String,
     missions: List<Mission>,
     completedToday: List<String>,
-    onComplete: (Mission) -> Unit
+    onComplete: (Mission) -> Unit,
+    today: String,
+    getAccessToken: suspend () -> String
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 15.dp)) {
         Spacer(Modifier.height(15.dp))
         BrandHeader(tr(language, "Миссияҳо", "Задания", "Missions"),
             tr(language, "Қадамҳои хурд, натиҷаи воқеӣ", "Маленькие шаги, реальный результат", "Small steps, real progress"))
-        Text(tr(language, "Ҳар миссияро имрӯз як бор анҷом дода метавонӣ.",
-            "Каждое задание можно выполнить один раз в день.",
-            "Each mission can be completed once per day."),
+        Text(tr(language, "Амалҳо ихтиёрӣ ва танҳо қайди шахсӣ мебошанд. Барои онҳо XP дода намешавад.",
+            "Дела добровольные, отмечаются лично и не дают XP.",
+            "Habits are optional and self-reported; they do not award XP."),
             color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+            item { DailyKnowledgeCard(language, today, getAccessToken) }
             items(missions, key = { it.id }) { mission ->
                 MissionCard(language, mission, mission.id in completedToday, onComplete)
             }

@@ -214,7 +214,6 @@ fun SleepTrackingScreen(
     var error by remember { mutableStateOf("") }
     var refreshCounter by remember { mutableIntStateOf(0) }
     var nights by remember { mutableStateOf<List<SleepNight>>(emptyList()) }
-    var rewardMessage by remember { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -249,48 +248,7 @@ fun SleepTrackingScreen(
 
     val today = remember { LocalDate.now(SLEEP_ZONE) }
     val latest = nights.firstOrNull()
-    val todaysNight = nights.firstOrNull { it.wakeDate == today }
     val targetMinutes = SleepRules.minimumTargetMinutes(age)
-    val durationQualifies = todaysNight?.let { SleepRules.qualifies(age, it.minutes) } == true
-    val qualifies = todaysNight?.let {
-        !it.isManual && it.sourcePackage == "com.sec.android.app.shealth" &&
-            SleepRules.qualifies(age, it.minutes)
-    } == true
-
-    LaunchedEffect(todaysNight?.wakeDate, todaysNight?.minutes, todaysNight?.sourcePackage, todaysNight?.isManual, qualifies) {
-        rewardMessage = ""
-        if (todaysNight != null && durationQualifies && !qualifies) {
-            rewardMessage = when {
-                todaysNight.isManual -> sleepTr(language,
-                    "Сабти дастӣ барои гирифтани XP қабул намешавад.",
-                    "Ручная запись не подходит для начисления XP.",
-                    "Manual sleep entries are not eligible for XP.")
-                else -> sleepTr(language,
-                    "Барои XP сабти автоматии Samsung Health лозим аст.",
-                    "Для XP нужна автоматическая запись Samsung Health.",
-                    "An automatic Samsung Health record is required for XP.")
-            }
-        } else if (qualifies && todaysNight != null) {
-            try {
-                rewardMessage = if (onReward(
-                    todaysNight.wakeDate.toString(),
-                    todaysNight.start,
-                    todaysNight.end,
-                    todaysNight.sourcePackage,
-                    todaysNight.isManual
-                )) {
-                    sleepTr(language, "Офарин! +15 XP барои хоби кофӣ.", "Отлично! +15 XP за достаточный сон.", "Great! +15 XP for sufficient sleep.")
-                } else {
-                    sleepTr(language, "Холи ин шаб аллакай ҳисоб шудааст.", "Очки за эту ночь уже начислены.", "This night's points have already been awarded.")
-                }
-            } catch (e: Exception) {
-                error = e.message ?: sleepTr(language,
-                    "Сервер XP-ро тасдиқ накард. Баъдтар навсозӣ кун.",
-                    "Сервер не подтвердил XP. Повтори позже.",
-                    "The server could not verify XP. Try refreshing later.")
-            }
-        }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize().shahrvandCanvas().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -304,9 +262,9 @@ fun SleepTrackingScreen(
             Text(
                 sleepTr(
                     language,
-                    "SHAHRVAND сабти хобро аз Health Connect мехонад. Барои ҳисоб кардани XP сана, вақти оғозу анҷом ва манбаи сабт ба сервер фиристода мешаванд; худи сабти Health Connect нусхабардорӣ намешавад.",
-                    "SHAHRVAND читает записи сна через Health Connect. Для начисления XP на сервер отправляются дата, время начала и окончания, а также источник записи; сама запись Health Connect не копируется.",
-                    "SHAHRVAND reads sleep records through Health Connect. To award XP, the date, start and end times, and record source are sent to the server; the Health Connect record itself is not copied."
+                    "SHAHRVAND бо иҷозати ту сабти хобро аз Health Connect танҳо дар телефон мехонад. Ба сервер фиристода намешавад ва XP надорад.",
+                    "SHAHRVAND с твоего разрешения читает сон из Health Connect только на телефоне. Данные не отправляются на сервер и не дают XP.",
+                    "With your permission SHAHRVAND reads sleep from Health Connect on-device only. No sleep data is sent to the server or earns XP."
                 ), color = SLEEP_MUTED, fontSize = 12.sp, lineHeight = 18.sp
             )
         }
@@ -336,7 +294,7 @@ fun SleepTrackingScreen(
                             }, color = SLEEP_MUTED, fontSize = 11.sp
                         )
                     }
-                    Text("+15 XP", color = SLEEP_GOLD, fontWeight = FontWeight.Black, fontSize = 14.sp)
+
                 }
                 HorizontalDivider(color = SLEEP_BORDER)
                 when {
@@ -456,13 +414,9 @@ fun SleepTrackingScreen(
                             fontWeight = FontWeight.Bold, fontSize = 12.sp,
                             modifier = Modifier.weight(1f)
                         )
-                        if (latest.wakeDate == today && qualifies) {
-                            Text("+15 XP", color = SLEEP_GREEN, fontWeight = FontWeight.Black)
-                        }
+
                     }
-                    if (rewardMessage.isNotBlank()) {
-                        Text(rewardMessage, color = SLEEP_GREEN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+
                 }
             }
         }
@@ -527,9 +481,9 @@ fun SleepTrackingScreen(
 
         Text(
             sleepTr(language,
-                "Маълумоти хоб метавонад дертар ба Health Connect ҳамоҳанг шавад. Баъди кушодани Samsung Health ин саҳифаро навсозӣ кун. XP-и хоб ба рейтинги ҳафтаинаи серверӣ низ дохил мешавад.",
-                "Данные сна могут синхронизироваться с Health Connect с задержкой. После открытия Samsung Health обнови эту страницу. Очки за сон также входят в недельный серверный рейтинг.",
-                "Sleep data may sync to Health Connect with a delay. After opening Samsung Health, refresh this page. Sleep XP is also included in the server weekly leaderboard."
+                "Маълумоти хоб метавонад дертар ба Health Connect ҳамоҳанг шавад. Баъди кушодани Samsung Health ин саҳифаро навсозӣ кун.",
+                "Данные сна могут синхронизироваться с Health Connect с задержкой. После открытия Samsung Health обнови эту страницу.",
+                "Sleep data may sync to Health Connect with a delay. After opening Samsung Health, refresh this page."
             ), color = SLEEP_MUTED, fontSize = 10.sp, lineHeight = 15.sp
         )
     }
