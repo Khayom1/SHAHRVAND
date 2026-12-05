@@ -2,6 +2,13 @@ package tj.shahrvand.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.Intent
+import android.provider.CalendarContract
+import androidx.compose.ui.platform.LocalContext
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -62,6 +69,8 @@ internal fun LocalLifeHub(language:String,prefs:SharedPreferences,onBack:()->Uni
             "plan" -> LocalListScreen(language,prefs,false)
             "shop" -> LocalListScreen(language,prefs,true)
             "focus" -> LocalFocusScreen(language)
+            "compare" -> UnitPriceScreen(language)
+            "calendar" -> CalendarHandoffScreen(language)
             "wellbeing" -> LocalWellbeingScreen(language,onSleep)
             else -> {
                 var clear by remember{mutableStateOf(false)}
@@ -70,6 +79,8 @@ internal fun LocalLifeHub(language:String,prefs:SharedPreferences,onBack:()->Uni
                     Text(lt(language,"Корҳои воқеӣ, бе интернет ва бе рақобат.","Практические дела без интернета и соревнований.","Practical tools without internet or competition."),color=palette.muted)
                     LocalToolCard("🗓",lt(language,"Нақшаи рӯз","План дня","Daily planner"),lt(language,"Рӯйхати корҳо, анҷом ва идомаи онҳо.","Список дел с отметками выполнения.","Create and complete your own tasks.")){page="plan"}
                     LocalToolCard("🛒",lt(language,"Рӯйхати харид","Список покупок","Shopping list"),lt(language,"Маблағи тахминӣ бо сомонӣ ва муқоиса бо буҷа.","Примерная сумма в сомони и сравнение с бюджетом.","Estimated total in somoni and budget comparison.")){page="shop"}
+                    LocalToolCard("⚖️",lt(language,"Муқоисаи нарх","Сравнение цен","Unit price comparison"),lt(language,"Ду нархро барои як воҳиди баробар муқоиса кун.","Сравни стоимость одинаковой единицы товара.","Compare prices per equal unit.")){page="compare"}
+                    LocalToolCard("📅",lt(language,"Вохӯрӣ ва муҳлат","Встреча и срок","Appointments and deadlines"),lt(language,"Рӯйдодро дар тақвими телефон кушо ва худат сабт кун.","Открой событие в календаре и сохрани его сам.","Open an event in your calendar and save it yourself.")){page="calendar"}
                     LocalToolCard("⏳",lt(language,"Вақти диққат","Время концентрации","Focus time"),lt(language,"Таймери ихтиёрӣ барои дарс ё кори ором.","Добровольный таймер для учёбы или спокойной работы.","An optional timer for study or calm work.")){page="focus"}
                     LocalToolCard("🌿",lt(language,"Саломатӣ ва истироҳат","Самочувствие и отдых","Wellbeing and rest"),lt(language,"Маслиҳатҳои одии рӯзгор, бе хол ва ташхис.","Простые советы без баллов и диагнозов.","Gentle everyday guidance, no scores or diagnoses.")){page="wellbeing"}
                     Text(lt(language,"Нақшаҳо ва харидҳо дар хотираи хусусии ҳамин телефон мемонанд. Маълумот ҳамоҳанг намешавад. Дар телефони муштарак маълумоти ҳассос нанависед.","Планы и покупки остаются в приватной памяти телефона, без синхронизации. Не записывайте чувствительные данные на общем устройстве.","Plans and shopping lists stay in private device storage, without sync. Avoid sensitive entries on shared devices."),fontSize=12.sp,color=palette.muted)
@@ -210,5 +221,78 @@ private fun LocalWellbeingScreen(l:String,onSleep:(()->Unit)?){
         )
         tips.forEach{(icon,title,body)->Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(icon+"  "+title,fontWeight=FontWeight.Bold,color=p.ink);Text(body,color=p.muted,fontSize=13.sp)}}}
         if(onSleep!=null)Button(onClick=onSleep,modifier=Modifier.fillMaxWidth()){Text(lt(l,"Намоиши хоб дар телефон","Просмотр сна на устройстве","View sleep on device"))}
+    }
+}
+
+@Composable
+private fun UnitPriceScreen(l:String){
+    var unit by remember{mutableStateOf("kg")}
+    var aPrice by remember{mutableStateOf("")}
+    var aSize by remember{mutableStateOf("")}
+    var bPrice by remember{mutableStateOf("")}
+    var bSize by remember{mutableStateOf("")}
+    val a=LocalToolRules.unitPrice(aPrice,aSize)
+    val b=LocalToolRules.unitPrice(bPrice,bSize)
+    val p=LocalShahrvandPalette.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Text(lt(l,"Муқоисаи нарх","Сравнение цен","Compare unit prices"),fontSize=24.sp,fontWeight=FontWeight.Bold,color=p.ink)
+        Text(lt(l,"Миқдори ҳар ду маҳсулотро бо як воҳид ворид кун. Муқоиса танҳо аз рӯйи нарх аст, на сифат.","Введи количество обоих товаров в одинаковых единицах. Сравнивается цена, не качество.","Enter both quantities in the same units. This compares price, not quality."),color=p.muted)
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("kg","l","pc").forEach{u->FilterChip(selected=unit==u,onClick={unit=u},label={Text(when(u){"kg"->lt(l,"кг","кг","kg");"l"->lt(l,"литр","литр","L");else->lt(l,"адад","шт","item")})})}
+        }
+        @Composable fun fields(label:String,price:String,setPrice:(String)->Unit,size:String,setSize:(String)->Unit){
+            Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth()){
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text(label,fontWeight=FontWeight.Bold,color=p.ink)
+                    OutlinedTextField(price,{setPrice(it.take(12))},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Нарх (сомонӣ)","Цена (сомони)","Price (somoni)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),isError=price.isNotBlank() && LocalToolRules.money(price)==null)
+                    OutlinedTextField(size,{setSize(it.take(12))},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Миқдор","Количество","Quantity")+" ("+unit+")")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),isError=size.isNotBlank() && LocalToolRules.quantity(size)==null)
+                }
+            }
+        }
+        fields(lt(l,"Маҳсулоти A","Товар A","Product A"),aPrice,{aPrice=it},aSize,{aSize=it})
+        fields(lt(l,"Маҳсулоти B","Товар B","Product B"),bPrice,{bPrice=it},bSize,{bSize=it})
+        if(a!=null && b!=null){
+            Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth()){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text("A: "+a.toPlainString()+" TJS/"+unit,color=p.ink,fontWeight=FontWeight.Bold)
+                    Text("B: "+b.toPlainString()+" TJS/"+unit,color=p.ink,fontWeight=FontWeight.Bold)
+                    Text(when(LocalToolRules.compareUnitPrices(aPrice,aSize,bPrice,bSize)){
+                        -1->lt(l,"A барои як воҳид арзонтар аст.","A дешевле за единицу.","A costs less per unit.")
+                        1->lt(l,"B барои як воҳид арзонтар аст.","B дешевле за единицу.","B costs less per unit.")
+                        else->lt(l,"Нархи як воҳид баробар аст.","Цена за единицу одинакова.","The unit prices are equal.")
+                    },color=p.ink)
+                    Text(lt(l,"Нархҳои нишоншуда то 4 рақами пас аз вергул гирд шудаанд.","Отображение округлено до 4 знаков.","Displayed prices are rounded to 4 decimal places."),fontSize=11.sp,color=p.muted)
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun CalendarHandoffScreen(l:String){
+    val context=LocalContext.current
+    val p=LocalShahrvandPalette.current
+    var title by remember{mutableStateOf("")}
+    var date by remember{mutableStateOf(java.time.LocalDate.now(ZoneId.of("Asia/Dushanbe")).toString())}
+    var time by remember{mutableStateOf("09:00")}
+    var error by remember{mutableStateOf("")}
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Text(lt(l,"Вохӯрӣ ва муҳлат","Встреча и срок","Appointments and deadlines"),fontSize=24.sp,fontWeight=FontWeight.Bold,color=p.ink)
+        Text(lt(l,"Барои дарс, вохӯрӣ, пардохт ё қабули духтур рӯйдод соз. SHAHRVAND тақвими туро намехонад. Барномаи тақвимро мекушояд; сабт ва ёдрасониро худат тасдиқ мекунӣ.","Создай событие для занятий, встречи, оплаты или приёма врача. SHAHRVAND не читает календарь. Откроется приложение календаря; ты сам подтверждаешь сохранение и напоминание.","Prepare a class, appointment, bill or meeting event. SHAHRVAND does not read your calendar. It opens your calendar app; you confirm saving and reminders."),color=p.muted)
+        OutlinedTextField(title,{title=it.take(120);error=""},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Номи рӯйдод","Название события","Event title"))})
+        OutlinedTextField(date,{date=it.take(10);error=""},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Сана (сол-моҳ-рӯз)","Дата (год-месяц-день)","Date (YYYY-MM-DD)"))})
+        OutlinedTextField(time,{time=it.take(5);error=""},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Вақт (соат:дақиқа)","Время (часы:минуты)","Time (HH:MM)"))})
+        Text(lt(l,"Минтақаи вақт: Душанбе (UTC+5). Маълумот баъди кушодан ба барномаи тақвим дода мешавад; он метавонад бо ҳисоби тақвим ҳамоҳанг шавад.","Часовой пояс: Душанбе (UTC+5). При открытии данные передаются календарю, который может их синхронизировать.","Time zone: Dushanbe (UTC+5). Opening transfers event details to the calendar, which may sync them."),fontSize=12.sp,color=p.muted)
+        if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+        Button(onClick={
+            val start=runCatching{LocalDateTime.parse(date+"T"+time,DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm").withResolverStyle(ResolverStyle.STRICT)).atZone(ZoneId.of("Asia/Dushanbe")).toInstant().toEpochMilli()}.getOrNull()
+            if(title.isBlank() || start==null){error=lt(l,"Ном, сана ва вақтро дуруст ворид кун.","Введи корректное название, дату и время.","Enter a valid title, date and time.")}
+            else try{
+                context.startActivity(Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.Events.TITLE,title.trim())
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,start)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,start+30*60*1000L)
+                    .putExtra(CalendarContract.Events.EVENT_TIMEZONE,"Asia/Dushanbe"))
+            }catch(_:Exception){error=lt(l,"Барномаи тақвими мувофиқ ёфт нашуд.","Подходящий календарь не найден.","No compatible calendar app was found.")}
+        },modifier=Modifier.fillMaxWidth()){Text(lt(l,"Кушодан дар тақвим","Открыть в календаре","Open in calendar"))}
     }
 }

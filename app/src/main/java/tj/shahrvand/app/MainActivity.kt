@@ -565,8 +565,7 @@ private fun ShahrvandApp() {
                         Box(Modifier.weight(1f)) {
                             SleepTrackingScreen(
                                 language = language,
-                                age = accountAge,
-                                onReward = { _, _, _, _, _ -> false }
+                                age = accountAge
                             )
                         }
                     }

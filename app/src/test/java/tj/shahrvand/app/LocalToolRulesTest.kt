@@ -17,6 +17,13 @@ class LocalToolRulesTest {
    assertEquals("-2.50",LocalToolRules.remaining("10",listOf("12.50"))?.toPlainString())
    assertNull(LocalToolRules.remaining("",listOf("1")))
  }
+ @Test fun unitPriceHandlesSmallQuantitiesAndExactComparison() {
+   assertEquals("20.0000",LocalToolRules.unitPrice("10","0.5")?.toPlainString())
+   assertNull(LocalToolRules.unitPrice("10","0"))
+   assertNull(LocalToolRules.quantity("-1"))
+   assertEquals(-1,LocalToolRules.compareUnitPrices("10","0.75","15","1"))
+   assertEquals(0,LocalToolRules.compareUnitPrices("6","0.3","20","1"))
+ }
  @Test fun focusClockIsNonnegative() {
    assertEquals("10:00",LocalToolRules.clock(600))
    assertEquals("00:00",LocalToolRules.clock(-1))

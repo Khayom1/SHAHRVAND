@@ -87,55 +87,6 @@ private data class SleepNight(
 )
 
 
-internal object SupabaseSleepRepository {
-    private val base get() = BuildConfig.SUPABASE_URL.trimEnd('/')
-    private val key get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY
-
-    suspend fun award(
-        token: String,
-        wakeDate: String,
-        startedAt: Instant,
-        endedAt: Instant,
-        sourcePackage: String,
-        isManual: Boolean
-    ): Boolean = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-        try {
-            val body = JSONObject()
-                .put("p_wake_date", wakeDate)
-                .put("p_started_at", startedAt.toString())
-                .put("p_ended_at", endedAt.toString())
-                .put("p_source_package", sourcePackage)
-                .put("p_is_manual", isManual)
-            connection = (URL("$base/rest/v1/rpc/shahrvand_award_sleep_xp").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 12000
-                readTimeout = 15000
-                setRequestProperty("apikey", key)
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Content-Type", "application/json")
-                doOutput = true
-            }
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val message = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
-                throw IllegalStateException(message.ifBlank { "HTTP $code" })
-            }
-            val result = JSONObject(raw)
-            result.optBoolean("ok") &&
-                result.optBoolean("qualified") &&
-                !result.optBoolean("already_awarded") &&
-                result.optInt("xp_awarded") == SleepRules.REWARD_XP
-        } finally {
-            connection?.disconnect()
-        }
-    }
-}
-
 private object SleepHealthConnectRepository {
     val permissions = setOf(
         HealthPermission.getReadPermission(SleepSessionRecord::class)
@@ -169,11 +120,9 @@ private object SleepHealthConnectRepository {
         val candidates = response.records.mapNotNull { record ->
             if (record.endTime.isAfter(now)) return@mapNotNull null
 
-            // The server validates the full recorded session interval (end - start).
-            // Use the same duration here; summing sleep stages can be shorter and
-            // incorrectly prevent an otherwise eligible night from reaching the XP RPC.
+            // Display the recorded session interval, not inferred sleep-stage duration.
             val minutes = Duration.between(record.startTime, record.endTime).toMinutes()
-            if (minutes !in 120L..960L) return@mapNotNull null
+            if (minutes <= 0L || minutes > 1440L) return@mapNotNull null
 
             SleepNight(
                 wakeDate = record.endTime.atZone(zone).toLocalDate(),
@@ -203,8 +152,7 @@ private object SleepHealthConnectRepository {
 @Composable
 fun SleepTrackingScreen(
     language: String,
-    age: Int,
-    onReward: suspend (date: String, startedAt: Instant, endedAt: Instant, sourcePackage: String, isManual: Boolean) -> Boolean
+    age: Int
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -239,16 +187,16 @@ fun SleepTrackingScreen(
             nights = if (permissionGranted) {
                 SleepHealthConnectRepository.readRecentNights(context)
             } else emptyList()
-        } catch (e: Exception) {
-            error = e.message ?: sleepTr(language, "Маълумоти хоб гирифта нашуд.", "Не удалось прочитать сон.", "Could not read sleep data.")
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            nights = emptyList()
+            error = sleepTr(language, "Маълумоти хоб гирифта нашуд.", "Не удалось прочитать сон.", "Could not read sleep data.")
         } finally {
             loading = false
         }
     }
 
-    val today = remember { LocalDate.now(SLEEP_ZONE) }
     val latest = nights.firstOrNull()
-    val targetMinutes = SleepRules.minimumTargetMinutes(age)
 
     Column(
         modifier = Modifier.fillMaxSize().shahrvandCanvas().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -284,7 +232,7 @@ fun SleepTrackingScreen(
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(sleepTr(language, "Ҳадафи хоб", "Цель сна", "Sleep target"),
+                        Text(sleepTr(language, "Маълумоти умумӣ", "Общая информация", "General guidance"),
                             color = SLEEP_NAVY_TEXT, fontWeight = FontWeight.Bold)
                         Text(
                             when {
@@ -386,7 +334,7 @@ fun SleepTrackingScreen(
                     )
                     Text(
                         if (latest.hasStages)
-                            sleepTr(language, "Давомнокӣ аз марҳилаҳои хоб ҳисоб шудааст.", "Длительность рассчитана по стадиям сна.", "Duration is calculated from sleep stages.")
+                            sleepTr(language, "Марҳилаҳо дар манбаъ ҳастанд; ин ҷо фосилаи сабт нишон дода шудааст.", "Стадии есть в источнике; здесь показана длительность записи.", "Stages exist in the source; the recorded session interval is shown here.")
                         else
                             sleepTr(language, "Марҳилаҳо дастрас нестанд; вақти сессия истифода шуд.", "Стадии недоступны; использовано время сессии.", "Stages are unavailable; session duration is used."),
                         color = SLEEP_MUTED, fontSize = 10.sp
@@ -401,27 +349,16 @@ fun SleepTrackingScreen(
                             color = SLEEP_GOLD, fontSize = 10.sp
                         )
                     }
-                    HorizontalDivider(color = SLEEP_BORDER)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (latest.minutes >= targetMinutes)
-                                sleepTr(language, "Ҳадафи хоб иҷро шуд", "Цель сна достигнута", "Sleep goal reached")
-                            else
-                                sleepTr(language, "То ҳадаф: ", "До цели: ", "Remaining: ") +
-                                    ((targetMinutes - latest.minutes + 59) / 60).toString() +
-                                    " " + sleepTr(language, "соат", "ч", "h"),
-                            color = if (latest.minutes >= targetMinutes) SLEEP_GREEN else SLEEP_MUTED,
-                            fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                    }
 
                 }
             }
         }
 
-        if (latest != null && latest.minutes < targetMinutes) {
+        if (permissionGranted && nights.isNotEmpty()) {
+            SleepHistoryCard(language, nights.take(7))
+        }
+
+        if (permissionGranted) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.goldSurface),
                 border = BorderStroke(1.dp, SLEEP_BORDER),
@@ -434,32 +371,29 @@ fun SleepTrackingScreen(
                     )
                     Text(
                         sleepTr(language,
-                            "Хоби сабтшуда аз ҳадафи синну соли ту камтар аст. Ин тавсияҳо одатҳои дастгиришудаи илмӣ мебошанд:",
-                            "Записанный сон короче возрастной нормы. Вот научно обоснованные привычки:",
-                            "Your recorded sleep is below the age-based target. These are evidence-based habits:"
+                            "Ин одатҳо метавонанд ба истироҳат кумак кунанд. Сабти телефон ташхис нест:",
+                            "Эти привычки могут помочь отдыху. Запись телефона не является диагнозом:",
+                            "These habits may support rest. A device record is not a diagnosis:"
                         ), color = SLEEP_NAVY_TEXT, fontSize = 12.sp, lineHeight = 18.sp
                     )
                     val tips = when (language) {
                         "ru" -> listOf(
                             "Ложись и вставай примерно в одно время, включая выходные.",
                             "Не пей чай с кофеином, кофе и энергетики во второй половине дня.",
-                            "Не ешь тяжёлую пищу непосредственно перед сном; выбирай обычный сбалансированный ужин за 2–3 часа.",
-                            "За 30–60 минут до сна убери телефон и приглуши свет.",
-                            "Днём гуляй или занимайся физической активностью; интенсивную тренировку закончи заранее."
+
+                            "За 30–60 минут до сна убери телефон и приглуши свет."
                         )
                         "en" -> listOf(
                             "Keep a consistent bedtime and wake time, including weekends.",
                             "Avoid caffeinated tea, coffee and energy drinks in the afternoon and evening.",
-                            "Avoid heavy meals right before bed; have a balanced, familiar dinner 2–3 hours earlier.",
-                            "Put the phone away and dim lights 30–60 minutes before bedtime.",
-                            "Get daylight and physical activity during the day; finish intense exercise well before bed."
+
+                            "Put the phone away and dim lights 30–60 minutes before bedtime."
                         )
                         else -> listOf(
                             "Ҳар рӯз, ҳатто рӯзҳои истироҳат, тақрибан дар як вақт хоб раву бедор шав.",
                             "Нимаи дуюми рӯз чойи сиёҳи сахт, қаҳва ва энергетик нанӯш.",
-                            "Пеш аз хоб хӯроки вазнин нахӯр; 2–3 соат пештар шоми муътадилу гуногун истеъмол кун.",
-                            "30–60 дақиқа пеш аз хоб телефонро канор гузор ва чароғро кам кун.",
-                            "Рӯзона каме дар рӯшноии рӯз сайр ё машқ кун; машқи шадидро хеле дер анҷом надеҳ."
+
+                            "30–60 дақиқа пеш аз хоб телефонро канор гузор ва чароғро кам кун."
                         )
                     }
                     tips.forEach { tip ->
@@ -486,5 +420,24 @@ fun SleepTrackingScreen(
                 "Sleep data may sync to Health Connect with a delay. After opening Samsung Health, refresh this page."
             ), color = SLEEP_MUTED, fontSize = 10.sp, lineHeight = 15.sp
         )
+    }
+}
+
+@Composable
+private fun SleepHistoryCard(language:String,nights:List<SleepNight>){
+    val p=LocalShahrvandPalette.current
+    Card(colors=CardDefaults.cardColors(containerColor=p.surface),modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)){
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(sleepTr(language,"Сабтҳои охир","Последние записи","Recent records"),fontWeight=FontWeight.Bold,color=p.ink,fontSize=18.sp)
+            Text(sleepTr(language,"То 7 сабти дастрас; шабҳои бе маълумот ҳисоб намешаванд. Ин ҳисобот ташхис нест.","До 7 доступных записей; ночи без данных не учитываются. Это не диагноз.","Up to 7 available records; missing nights are not counted. This is not a diagnosis."),color=p.muted,fontSize=12.sp)
+            val max=nights.maxOfOrNull{it.minutes}?.coerceAtLeast(1) ?: 1L
+            nights.asReversed().forEach{n->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(n.wakeDate.format(DateTimeFormatter.ofPattern("dd.MM")),fontSize=12.sp,color=p.muted,modifier=Modifier.width(44.dp))
+                    LinearProgressIndicator(progress={n.minutes.toFloat()/max.toFloat()},modifier=Modifier.weight(1f),color=p.navyLight)
+                    Text((n.minutes/60).toString()+":"+String.format(Locale.ROOT,"%02d",n.minutes%60),fontSize=12.sp,color=p.ink,modifier=Modifier.width(48.dp))
+                }
+            }
+        }
     }
 }
