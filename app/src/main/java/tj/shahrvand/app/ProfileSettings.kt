@@ -773,9 +773,9 @@ internal fun ShahrvandSettingsDialog(
                     ProfileSecurityLine(profileTr(language, "Барои маълумоти шахсӣ сессияи фаъол ва иҷозати ҳисоб талаб мешавад.",
                         "Для доступа к личным данным требуется активная сессия и разрешение аккаунта.",
                         "Personal data requires an active session and account authorization."))
-                    ProfileSecurityLine(profileTr(language, "Барнома иҷозати GPS, камера ва микрофон талаб намекунад.",
-                        "Приложение не запрашивает доступ к GPS, камере и микрофону.",
-                        "The app does not request GPS, camera, or microphone access."))
+                    ProfileSecurityLine(profileTr(language, "GPS ва камера барои вазифаҳои интихобӣ бо иҷозат истифода мешаванд. Микрофон истифода намешавад.",
+                        "GPS и камера используются для отдельных заданий с разрешения. Микрофон не используется.",
+                        "GPS and camera are used for optional tasks with permission. The microphone is not used."))
 
                     ProfileSectionTitle(profileTr(language, "Маълумоти техникӣ", "Техническая информация", "Technical information"))
                     ProfileInfoRow(profileTr(language, "Версияи барнома", "Версия приложения", "App version"), BuildConfig.VERSION_NAME)

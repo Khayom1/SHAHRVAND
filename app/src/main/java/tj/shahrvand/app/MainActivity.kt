@@ -485,7 +485,7 @@ private fun ShahrvandApp() {
             val labels = listOf(
                 tr(language, "Асосӣ", "Главная", "Home"),
                 tr(language, "Вазифаҳо", "Задания", "Tasks"),
-                tr(language, "Рейтинг", "Рейтинг", "Ranking"),
+                tr(language, "Рушд", "Прогресс", "Progress"),
                 tr(language, "Профил", "Профиль", "Profile")
             )
             val icons = listOf(Icons.Filled.Home, Icons.Filled.Explore, Icons.Filled.EmojiEvents, Icons.Filled.AccountCircle)
@@ -822,9 +822,9 @@ private fun WelcomeScreen(
         Spacer(Modifier.height(10.dp))
         Text(
             tr(language,
-                "Версияи аввал: бе реклама, чат, геолокатсия ва боркунии акс. Маълумоти ҳисоб дар Supabase, пешрафти бозӣ дар телефон нигоҳ дошта мешавад.",
-                "Первая версия: без рекламы, чата, геолокации и загрузки фото. Данные аккаунта хранятся в Supabase, игровой прогресс — на устройстве.",
-                "Version 1: no ads, chat, location tracking, or photo uploads. Account data is stored in Supabase; game progress stays on the device."),
+                "Бе реклама ва чат. GPS, камера ва Health Connect танҳо барои вазифаҳои интихобӣ бо иҷозат истифода мешаванд. Маълумоти ҳисоб ва баъзе натиҷаҳо дар Supabase нигоҳ дошта мешаванд.",
+                "Без рекламы и чата. GPS, камера и Health Connect используются для отдельных заданий с разрешения. Аккаунт и некоторые результаты хранятся в Supabase.",
+                "No ads or chat. GPS, camera and Health Connect are used for optional tasks with permission. Account data and some results are stored in Supabase."),
             color = Muted, fontSize = 10.sp, lineHeight = 15.sp, textAlign = TextAlign.Center
         )
     }
@@ -1011,7 +1011,7 @@ private fun HomeScreen(
         Text(tr(language, "ҚИСМҲОИ ШАҲРВАНД", "РАЗДЕЛЫ SHAHRVAND", "EXPLORE SHAHRVAND"),
             color = palette.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            DashboardShortcut(Modifier.weight(1f), "🏆", tr(language, "Рейтинг", "Рейтинг", "Ranking"), palette, onOpenLeaderboard)
+            DashboardShortcut(Modifier.weight(1f), "🏆", tr(language, "Рушд", "Прогресс", "Progress"), palette, onOpenLeaderboard)
             DashboardShortcut(Modifier.weight(1f), "🗒", tr(language, "Ёддоштҳо", "Заметки", "Notes"), palette, onOpenNotes)
             DashboardShortcut(Modifier.weight(1f), "🌙", tr(language, "Хоб", "Сон", "Sleep"), palette, onOpenSleep)
         }
@@ -1372,21 +1372,21 @@ private fun FutureScreen(language: String, ageBand: String, catalogStatus: Strin
         Text(tr(language, "Ҳоло фаъол", "Сейчас работает", "Active now"), color = Navy, fontWeight = FontWeight.Bold)
         Text(
             if (ageBand == "18_plus") catalogStatus else tr(language,
-                "Режими маҳаллӣ. Барои синни то 18 маълумот ба сервер фиристода намешавад.",
-                "Локальный режим. Данные пользователей младше 18 лет не отправляются на сервер.",
-                "Local mode. Data from users under 18 is not sent to a server."),
+                "Маълумоти ҳисоб ва баъзе натиҷаҳо дар сервер нигоҳ дошта мешаванд.",
+                "Аккаунт и некоторые результаты хранятся на сервере.",
+                "Account data and some results are stored on the server."),
             color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(10.dp))
         Card(colors = CardDefaults.cardColors(containerColor = LocalShahrvandPalette.current.surface), shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(13.dp)) {
                 Text(tr(language, "Қоидаҳои версияи 1", "Правила версии 1", "Version 1 principles"),
                     color = Navy, fontWeight = FontWeight.Bold)
-                PrivacyLine(tr(language, "Маълумоти профил дар Supabase, пешрафт дар телефон нигоҳ дошта мешавад.",
-                    "Данные профиля хранятся в Supabase, игровой прогресс — на устройстве.", "Profile data is stored in Supabase; game progress stays on device."))
-                PrivacyLine(tr(language, "Барои кӯдакон ва наврасон пайвасти шабакавӣ истифода намешавад.",
-                    "Для детей и подростков сетевое подключение не используется.", "Children and teens do not use network features."))
-                PrivacyLine(tr(language, "GPS, микрофон, камера, чат ва реклама нест.",
-                    "Нет GPS, микрофона, камеры, чата и рекламы.", "No GPS, microphone, camera, chat, or ads."))
+                PrivacyLine(tr(language, "Маълумоти профил ва баъзе натиҷаҳо дар Supabase нигоҳ дошта мешаванд.",
+                    "Профиль и некоторые результаты хранятся в Supabase.", "Profile data and some results are stored in Supabase."))
+                PrivacyLine(tr(language, "Ҳисоб ва натиҷаҳои баъзе вазифаҳо барои ҳамаи гурӯҳҳои синнусолӣ метавонанд ба сервер фиристода шаванд.",
+                    "Аккаунт и некоторые результаты могут передаваться на сервер для всех возрастных групп.", "Account data and some results may be sent to the server for all age groups."))
+                PrivacyLine(tr(language, "GPS ва камера танҳо бо иҷозат барои вазифаҳои интихобӣ истифода мешаванд. Микрофон, чат ва реклама нест.",
+                    "GPS и камера используются с разрешения для отдельных заданий. Нет микрофона, чата и рекламы.", "GPS and camera are permission-based optional features. No microphone, chat or ads."))
                 PrivacyLine(tr(language, "Холҳо мукофоти пулӣ ё тасдиқи расмӣ нестанд.",
                     "Очки — не деньги и не официальное подтверждение.", "Points are not money or official verification."))
             }

@@ -254,209 +254,29 @@ fun WeeklyChallengesScreen(language:String,getAccessToken:suspend()->String) {
 
 @Composable
 fun LeaderboardScreen(language:String,myAgeBand:String,getAccessToken:suspend()->String) {
-    var band by remember(myAgeBand) { mutableStateOf(myAgeBand) }
-    var period by remember { mutableStateOf("week") }
-    var filterExpanded by remember { mutableStateOf(false) }
-    var entries by remember { mutableStateOf(emptyList<LeaderEntry>()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(period, band, refresh) {
-        loading = true
-        error = ""
-        try {
-            entries = SupabaseCompetitionRepository.leaderboard(getAccessToken(), period, band)
-        } catch (e: Exception) {
-            error = e.message ?: "Network error"
-            entries = emptyList()
-        } finally {
-            loading = false
-        }
-    }
-
-    val periodLabel = when (period) {
-        "month" -> cTr(language, "Моҳ", "Месяц", "Month")
-        "all_time" -> cTr(language, "Умумӣ", "Всё время", "All-time")
-        else -> cTr(language, "Ҳафта", "Неделя", "Week")
-    }
-    val bandLabel = if (band == "all") {
-        cTr(language, "Ҳамаи синну сол", "Все возрасты", "All ages")
-    } else cBand(language, band)
-
-    Column(Modifier.fillMaxSize().shahrvandCanvas().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Text(cTr(language,"Рейтинг","Рейтинг","Leaderboard"),color=C_Navy,fontSize=22.sp,fontWeight=FontWeight.Black)
-        Text(
-            cTr(language,"Натиҷаҳои тасдиқшудаи сервер","Подтверждённые сервером результаты","Server-verified results"),
-            color=C_Muted,fontSize=11.sp
-        )
-        Spacer(Modifier.height(12.dp))
-
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("week","month","all_time").forEachIndexed { i, value ->
-                val label = when(value) {
-                    "month" -> cTr(language,"Моҳ","Месяц","Month")
-                    "all_time" -> cTr(language,"Умумӣ","Всё","All-time")
-                    else -> cTr(language,"Ҳафта","Неделя","Week")
-                }
-                SegmentedButton(
-                    selected = period == value,
-                    onClick = { period = value },
-                    shape = SegmentedButtonDefaults.itemShape(i,3)
-                ) { Text(label,fontSize=11.sp,maxLines=1) }
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                cTr(language,"ФИЛТРИ СИННУ СОЛ","ФИЛЬТР ВОЗРАСТА","AGE FILTER"),
-                color=C_Muted,fontSize=9.sp,fontWeight=FontWeight.Bold
-            )
-            Spacer(Modifier.weight(1f))
-            Box {
-                OutlinedButton(
-                    onClick = { filterExpanded = true },
-                    shape = RoundedCornerShape(13.dp),
-                    contentPadding = PaddingValues(horizontal=12.dp,vertical=7.dp)
-                ) {
-                    Text("☷  $bandLabel",fontSize=11.sp,color=C_Navy)
-                }
-                DropdownMenu(
-                    expanded = filterExpanded,
-                    onDismissRequest = { filterExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(cTr(language,"Ҳамаи синну сол","Все возрасты","All ages")) },
-                        onClick = { band="all";filterExpanded=false }
-                    )
-                    listOf("7_12","13_17","18_plus").forEach { value ->
-                        DropdownMenuItem(
-                            text = { Text(cBand(language,value)) },
-                            onClick = { band=value;filterExpanded=false }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (entries.size >= 3) {
-            val topThree = entries.take(3)
-            val maxXp = topThree.maxOf { it.xp }.coerceAtLeast(1)
-            Card(
-                modifier = Modifier.fillMaxWidth().animateContentSize(),
-                colors = CardDefaults.cardColors(containerColor=LocalShahrvandPalette.current.surface.copy(alpha=0.98f)),
-                border = BorderStroke(1.dp,LocalShahrvandPalette.current.border),
-                elevation = CardDefaults.cardElevation(defaultElevation=1.dp),
-                shape = RoundedCornerShape(21.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(
-                            cTr(language,"ПЕШСАФАРОНИ $periodLabel","ЛИДЕРЫ · $periodLabel","TOP SCORES · $periodLabel"),
-                            color=C_Gold,fontWeight=FontWeight.ExtraBold,fontSize=9.sp
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(bandLabel,color=C_Muted,fontSize=9.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().height(116.dp),
-                        horizontalArrangement=Arrangement.spacedBy(8.dp),
-                        verticalAlignment=Alignment.Bottom
-                    ) {
-                        topThree.forEach { entry ->
-                            val targetHeight = (entry.xp.toFloat()/maxXp*72f).coerceAtLeast(7f).dp
-                            val animatedHeight by animateDpAsState(
-                                targetValue=targetHeight,
-                                animationSpec=tween(650),
-                                label="leaderboard_bar_${entry.rank}"
-                            )
-                            val barColor = when(entry.rank) {
-                                1 -> Color(0xFFD8B56B)
-                                2 -> Color(0xFF9EABB7)
-                                3 -> Color(0xFFB98772)
-                                else -> C_Green
-                            }
-                            Column(
-                                Modifier.weight(1f),
-                                horizontalAlignment=Alignment.CenterHorizontally,
-                                verticalArrangement=Arrangement.Bottom
-                            ) {
-                                Box(Modifier.fillMaxWidth().height(76.dp),contentAlignment=Alignment.BottomCenter) {
-                                    Box(
-                                        Modifier.width(38.dp).height(animatedHeight)
-                                            .background(barColor,RoundedCornerShape(topStart=12.dp,topEnd=12.dp))
-                                    )
-                                }
-                                Text("#${entry.rank} ${entry.login}",color=C_Navy,fontWeight=FontWeight.Bold,fontSize=9.sp,maxLines=1)
-                                Text("${entry.xp} XP",color=C_Muted,fontSize=9.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(7.dp))
-        when {
-            loading && entries.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
-                CircularProgressIndicator(color=C_Gold)
-            }
-            error.isNotBlank() && entries.isEmpty() -> Column(Modifier.fillMaxWidth().weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                Text(error,color=Color.Red,fontSize=12.sp)
-                OutlinedButton(onClick={refresh++}) { Text(cTr(language,"Навсозӣ","Обновить","Refresh")) }
-            }
-            entries.isEmpty() -> Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                Text("🏆",fontSize=36.sp)
-                Text(cTr(language,"Ҳоло натиҷа нест","Пока нет результатов","No scores yet"),fontWeight=FontWeight.Bold,color=C_Navy)
-                Text(
-                    cTr(language,"Дар ин давра ҳоло натиҷаи тасдиқшуда нест.","За этот период пока нет подтверждённых результатов.","No verified scores for this period yet."),
-                    color=C_Muted,fontSize=11.sp
-                )
-            }
-            else -> LazyColumn(
-                modifier=Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement=Arrangement.spacedBy(7.dp),
-                contentPadding=PaddingValues(bottom=14.dp)
-            ) {
-                items(entries,key={it.login}) { e ->
-                    val rowColor = if(e.isMe) LocalShahrvandPalette.current.goldSurface else LocalShahrvandPalette.current.surface.copy(alpha=0.98f)
-                    val rowBorder = if(e.isMe) LocalShahrvandPalette.current.gold else LocalShahrvandPalette.current.border
-                    Card(
-                        modifier=Modifier.fillMaxWidth().animateContentSize(),
-                        colors=CardDefaults.cardColors(containerColor=rowColor),
-                        border=BorderStroke(if(e.isMe) 1.6.dp else 1.dp,rowBorder),
-                        elevation=CardDefaults.cardElevation(defaultElevation=if(e.isMe) 1.dp else 1.dp),
-                        shape=RoundedCornerShape(19.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Text(
-                                when(e.rank){1->"🥇";2->"🥈";3->"🥉";else->"#"+e.rank},
-                                modifier=Modifier.width(38.dp),fontWeight=FontWeight.Black,color=C_Navy
-                            )
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    e.login+if(e.isMe) " · "+cTr(language,"ту","вы","you") else "",
-                                    fontWeight=FontWeight.Bold,color=C_Navy,fontSize=13.sp
-                                )
-                                if(e.achievementCodes.isNotEmpty()) {
-                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        e.achievementCodes.take(4).forEach { code ->
-                                            Text(
-                                                achievementSymbol(code),
-                                                fontSize=13.sp,
-                                                modifier=Modifier.background(LocalShahrvandPalette.current.goldSurface,RoundedCornerShape(7.dp)).padding(horizontal=4.dp,vertical=2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(e.completed.toString()+" "+cTr(language,"вазифа","заданий","tasks"),fontSize=10.sp,color=C_Muted)
-                            }
-                            Text(e.xp.toString()+" XP",fontWeight=FontWeight.Black,color=if(e.isMe) C_Gold else C_Navy,fontSize=15.sp)
-                        }
-                    }
+    Column(Modifier.fillMaxSize().shahrvandCanvas().padding(20.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text(cTr(language,"Рушди шахсӣ","Личный прогресс","Personal growth"),
+            color=C_Navy,fontSize=24.sp,fontWeight=FontWeight.Black)
+        Text(cTr(language,"Бо худи дирӯзаат рақобат кун, на бо дигарон.",
+            "Сравнивай себя с собой вчерашним, а не с другими.",
+            "Compare yourself with your past self, not with others."),
+            color=C_Muted,fontSize=14.sp)
+        listOf(
+            cTr(language,"🎯  Ҳадафҳои ҳаррӯза","🎯  Ежедневные цели","🎯  Daily goals") to
+                cTr(language,"Миссияҳоро аз саҳифаи асосӣ интихоб кун.","Выбирай задания на главной странице.","Choose missions on the home screen."),
+            cTr(language,"🏅  Дастовардҳои шахсӣ","🏅  Личные достижения","🏅  Personal achievements") to
+                cTr(language,"Холҳо ва нишонҳо барои пешрафти худат мебошанд.","Очки и награды отражают твой прогресс.","Points and badges reflect your own progress."),
+            cTr(language,"🔒  Махфият","🔒  Конфиденциальность","🔒  Privacy") to
+                cTr(language,"Рӯйхати умумии рейтинг муваққатан ғайрифаъол аст. Хоб ва саломатӣ набояд рақобат бошанд.",
+                    "Общий рейтинг временно отключён. Сон и здоровье не должны быть соревнованием.",
+                    "Public rankings are temporarily disabled. Sleep and health should not be a competition.")
+        ).forEach { (heading, body) ->
+            Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),
+                colors=CardDefaults.cardColors(containerColor=LocalShahrvandPalette.current.surface)) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(heading,color=C_Navy,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                    Text(body,color=C_Muted,fontSize=13.sp)
                 }
             }
         }
