@@ -19,3 +19,5 @@ python3 scripts/import-food-catalog.py /path/to/FoodData_Central_sr_legacy_food_
 Health Connect step totals use the aggregate API with separately requested permission. Sleep sessions are imported from permitted providers and labeled by recording method. The short-interval message follows [CDC age guidance](https://www.cdc.gov/sleep/about/) and avoids inferring a sleep disorder. The app cannot infer sleep onset from device inactivity.
 
 Online registration remains 18+. Younger guests can use the journal locally. Release testing requires a physical Health Connect-capable device and a Google Play test track. The Play build uses the [Play in-app update flow](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java). Direct-install updates require the same signing certificate and a higher version code.
+
+The optimized preview uses a separate application ID so that it can run alongside an existing installation. The regular Play bundle retains the production application ID. The Android asset builder expands the source .gz catalogue to foods-sr.tsv during packaging.

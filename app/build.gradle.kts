@@ -70,6 +70,7 @@ android {
         // Installable test artifact using release optimization and the Android debug certificate.
         create("optimized") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }

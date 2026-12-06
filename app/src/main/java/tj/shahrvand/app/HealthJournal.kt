@@ -8,7 +8,6 @@ import java.time.LocalTime
 import java.time.Duration
 import java.util.Locale
 import java.util.UUID
-import java.util.zip.GZIPInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -166,7 +165,7 @@ internal class HealthJournal(context: Context, userId: String?) {
 }
 
 internal fun readFoodReferences(context: Context): List<FoodReference> =
-    GZIPInputStream(context.assets.open("foods-sr.tsv.gz")).bufferedReader().useLines { lines ->
+    context.assets.open("foods-sr.tsv").bufferedReader().useLines { lines ->
         lines.mapNotNull { row ->
             val parts = row.split('\t')
             if (parts.size != 5) null else FoodReference(parts[0], parts[2], parts[1].toBigDecimalOrNull(), parts[3], parts[4])

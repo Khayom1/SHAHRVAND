@@ -73,4 +73,24 @@ class MainActivityUiTest {
         list.performScrollToNode(hasText("Об · 0 mL"))
         composeRule.onNodeWithText("Об · 0 mL").assertIsDisplayed()
     }
+
+    @Test
+    fun packagedFoodCatalogueSupportsTajikSearchAndGramLogging() {
+        composeRule.onNodeWithText("Бе ҳисоб истифода баред").performScrollTo().performClick()
+        composeRule.onNodeWithText("Саломатӣ").performClick()
+        composeRule.onNodeWithTag("health-journal").performScrollToNode(hasText("+ Ғизо"))
+        composeRule.onNodeWithText("+ Ғизо").performClick()
+        composeRule.onNodeWithText("Ҷустуҷӯи ғизо").performTextInput("Себи тару")
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodes(hasText("Себи тару тоза бо пӯст")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Себи тару тоза бо пӯст").performClick()
+        composeRule.onNodeWithText("Грамм").performTextInput("150")
+        composeRule.onNodeWithText("Сабт").performClick()
+        val journal = composeRule.onNodeWithTag("health-journal")
+        journal.performScrollToNode(hasText("Себи тару тоза бо пӯст"))
+        composeRule.onNodeWithText("150 g").assertIsDisplayed()
+        journal.performScrollToNode(hasText("Нест кардан"))
+        composeRule.onNodeWithText("Нест кардан").performClick()
+    }
 }
