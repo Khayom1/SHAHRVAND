@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -205,7 +206,9 @@ private fun LocalListScreen(l:String,prefs:SharedPreferences,shopping:Boolean){
             }
         }
         item{
-            OutlinedTextField(title,{title=it.take(120);error=false},Modifier.fillMaxWidth(),singleLine=true,label={Text(if(shopping)lt(l,"Маҳсулот","Товар","Item") else lt(l,"Кор","Дело","Task"))})
+            OutlinedTextField(title, { title = it.take(120); error = false }, Modifier.fillMaxWidth(),
+                singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                label = { Text(if (shopping) lt(l, "Маҳсулот", "Товар", "Item") else lt(l, "Кор", "Дело", "Task")) })
             if(shopping)OutlinedTextField(price,{price=it.take(12);error=false},Modifier.fillMaxWidth(),singleLine=true,label={Text(lt(l,"Нархи умумӣ (сомонӣ)","Общая цена (сомони)","Total price (somoni)"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),isError=price.isNotBlank() && LocalToolRules.money(price)==null)
             if (!shopping) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

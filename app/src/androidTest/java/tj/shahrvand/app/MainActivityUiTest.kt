@@ -2,11 +2,13 @@ package tj.shahrvand.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -38,17 +40,22 @@ class MainActivityUiTest {
         composeRule.onNodeWithText("Бе ҳисоб истифода баред").performScrollTo().performClick()
         composeRule.onNodeWithText("Рӯзгори ман · абзорҳои офлайн").performClick()
         composeRule.onNodeWithText("Нақшаи рӯз ва ҳафта").performScrollTo().performClick()
-        composeRule.onNodeWithText("Кор").performTextInput(task)
+        val taskField = composeRule.onNodeWithText("Кор").performScrollTo()
+        taskField.performTextInput(task)
+        composeRule.onNodeWithText(task).assertIsDisplayed()
+        taskField.performImeAction()
         composeRule.onNodeWithText("Илова кардан").performScrollTo().performClick()
-        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        val list = composeRule.onNodeWithTag("local-list")
+        val savedTask = hasContentDescription(task) or hasText(task)
+        list.performScrollToNode(savedTask)
         composeRule.onNodeWithText(task).assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
-        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        list.performScrollToNode(savedTask)
         composeRule.onNodeWithText(task).assertIsDisplayed()
         composeRule.onNodeWithText("‹ Бозгашт").performClick()
         composeRule.onNodeWithText("Нақшаи рӯз ва ҳафта").performScrollTo().performClick()
-        composeRule.onNodeWithTag("local-list").performScrollToNode(hasText(task))
+        list.performScrollToNode(savedTask)
         composeRule.onNodeWithText(task).assertIsDisplayed()
         composeRule.onNodeWithTag("local-list").performScrollToNode(hasText("Нест кардан"))
         composeRule.onNodeWithText("Нест кардан").performClick()
