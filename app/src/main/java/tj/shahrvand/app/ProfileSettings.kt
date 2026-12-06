@@ -813,6 +813,7 @@ internal fun ShahrvandSettingsDialog(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                         Text(profileTr(language,"Нест кардани ҳисоб ва маълумот","Удалить аккаунт и данные","Delete account and data"))
                     }
+                    AppUpdateControl(language)
                     OutlinedButton(
                         onClick = { signOutError = false; showSignOutConfirm = true },
                         modifier = Modifier.fillMaxWidth(),

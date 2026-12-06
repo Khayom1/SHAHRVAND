@@ -12,8 +12,8 @@ android {
         applicationId = "tj.shahrvand.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://midxfxdrzxmlwuphdpeq.supabase.co\"")
@@ -38,6 +38,9 @@ android {
         }
     }
 
+    listOf("direct", "universal").forEach { flavor ->
+        sourceSets.getByName(flavor).java.srcDir("src/sideload/kotlin")
+    }
     sourceSets.getByName("main").assets.srcDir(rootProject.file("site/privacy"))
 
     buildFeatures {
@@ -95,6 +98,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.health.connect:connect-client:1.1.0")
+    add("playImplementation", "com.google.android.play:app-update:2.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

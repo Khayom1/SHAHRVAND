@@ -54,4 +54,23 @@ class MainActivityUiTest {
         composeRule.onNodeWithText("Нест кардан").performClick()
         composeRule.onNodeWithText(task).assertDoesNotExist()
     }
+
+    @Test
+    fun guestHealthJournalSavesWaterWithoutNetwork() {
+        composeRule.onNodeWithText("Бе ҳисоб истифода баред").performScrollTo().performClick()
+        composeRule.onNodeWithText("Саломатӣ").performClick()
+        composeRule.onNodeWithTag("health-journal").performScrollToNode(hasText("+ Об"))
+        composeRule.onNodeWithText("+ Об").performClick()
+        composeRule.onNodeWithText("250 mL").performClick()
+        composeRule.onNodeWithText("Сабт").performClick()
+        composeRule.activityRule.scenario.recreate()
+
+        val list = composeRule.onNodeWithTag("health-journal")
+        list.performScrollToNode(hasText("Об · 250 mL"))
+        composeRule.onNodeWithText("Об · 250 mL").assertIsDisplayed()
+        list.performScrollToNode(hasText("Нест кардан"))
+        composeRule.onNodeWithText("Нест кардан").performClick()
+        list.performScrollToNode(hasText("Об · 0 mL"))
+        composeRule.onNodeWithText("Об · 0 mL").assertIsDisplayed()
+    }
 }

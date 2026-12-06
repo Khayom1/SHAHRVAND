@@ -275,7 +275,10 @@ private fun ShahrvandApp() {
     fun clearAccountSession(deleteLocalData: Boolean = false, message: String = "") {
         sessionGeneration += 1
         val userId = prefs.getString("auth_user_id", null)
-        if (deleteLocalData && userId != null) localToolsPrefs(context, userId).edit().clear().apply()
+        if (deleteLocalData && userId != null) {
+            localToolsPrefs(context, userId).edit().clear().apply()
+            HealthJournal(context, userId).clear()
+        }
         runCatching { tokenStorage.clear() }
         authErrorMessage = message
         prefs.edit()
@@ -592,6 +595,8 @@ private fun ShahrvandApp() {
                         onBack = { homeDestination = "dashboard" }, onSleep = { homeDestination = "sleep" },
                         initialPage = if (homeDestination == "planner") "plan" else "home"
                     )
+                    "health" -> HealthScreen(language, prefs.getString("auth_user_id", null),
+                        accountAge, LocalDate.parse(today), onBack = { homeDestination = "dashboard" })
                     "personal" -> PersonalSpaceHubScreen(
                         language = language,
                         userId = prefs.getString("auth_user_id", "") ?: "",
@@ -634,7 +639,7 @@ private fun ShahrvandApp() {
                             personalSection = "notes"
                             homeDestination = "personal"
                         },
-                        onOpenSleep = { homeDestination = "sleep" },
+                        onOpenSleep = { homeDestination = "health" },
                         onOpenLife = { homeDestination = "life" },
                         onOpenProfile = { tab = 3 },
                         onOpenSettings = { settingsOpen = true },
@@ -711,7 +716,7 @@ private fun ShahrvandApp() {
                         personalSection = "notes"
                         homeDestination = "personal"
                     },
-                    onOpenSleep = { homeDestination = "sleep" },
+                    onOpenSleep = { homeDestination = "health" },
                         onOpenLife = { homeDestination = "life" },
                     onOpenProfile = { tab = 3 },
                     onOpenSettings = { settingsOpen = true },
@@ -1000,7 +1005,7 @@ private fun HomeScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             DashboardShortcut(Modifier.weight(1f), "🏆", tr(language, "Рушд", "Прогресс", "Progress"), palette, onOpenLeaderboard)
             DashboardShortcut(Modifier.weight(1f), "🗒", tr(language, "Ёддоштҳо", "Заметки", "Notes"), palette, onOpenNotes)
-            DashboardShortcut(Modifier.weight(1f), "🌙", tr(language, "Хоб", "Сон", "Sleep"), palette, onOpenSleep)
+            DashboardShortcut(Modifier.weight(1f), "🌿", tr(language, "Саломатӣ", "Здоровье", "Health"), palette, onOpenSleep)
         }
         Spacer(Modifier.height(5.dp))
     }
@@ -1605,6 +1610,7 @@ private fun AuthScreen(
                 OutlinedButton(onClick=onGuest,enabled=!loading,modifier=Modifier.fillMaxWidth()) {
                     Text(tr(language,"Бе ҳисоб истифода баред","Продолжить без аккаунта","Continue without an account"))
                 }
+                AppUpdateControl(language)
                 Text(tr(language, "Маълумоти профил дар Supabase нигоҳ дошта мешавад. Парол танҳо тавассути Supabase Auth ҳифз мешавад.", "Данные профиля хранятся в Supabase. Пароль защищён Supabase Auth.", "Your profile is stored in Supabase. Passwords are handled by Supabase Auth."), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
@@ -1616,6 +1622,11 @@ private fun AuthScreen(
 private fun LocalGuestScreen(language: String, today: String, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var toolsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var healthOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (healthOpen) {
+        HealthScreen(language, userId = null, accountAge = null, today = LocalDate.parse(today), onBack = { healthOpen = false })
+        return
+    }
     if(toolsOpen) {
         LocalLifeHub(language,localToolsPrefs(context,null),onBack={toolsOpen=false})
         return
@@ -1632,6 +1643,9 @@ private fun LocalGuestScreen(language: String, today: String, prefs: android.con
         TextButton(onClick=onBack) { Text(tr(language,"‹ Ба воридшавӣ","‹ К входу","‹ Back to sign in")) }
         Button(onClick={toolsOpen=true},modifier=Modifier.fillMaxWidth()) {
             Text(tr(language,"Рӯзгори ман · абзорҳои офлайн","Мой день · офлайн-инструменты","My everyday life · offline tools"))
+        }
+        OutlinedButton(onClick = { healthOpen = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(tr(language, "Саломатӣ", "Здоровье", "Health"))
         }
         BrandHeader(tr(language,"Рушди шахсӣ","Личное развитие","Personal growth"),tr(language,"Бе ҳисоб · танҳо дар телефон","Без аккаунта · только на устройстве","No account · on-device only"))
         Text(tr(language,"Вазифаҳо ихтиёрӣ ҳастанд. Маълумот ба сервер намеравад. Барои қайдҳо ва пешрафти онлайн ҳисоби калонсолон лозим аст.","Задания добровольные. Данные не отправляются на сервер. Для онлайн-прогресса нужен аккаунт взрослого.","Habits are optional. Nothing is sent to the server. Online progress requires an adult account."),color=Muted,fontSize=12.sp,modifier=Modifier.padding(vertical=10.dp))

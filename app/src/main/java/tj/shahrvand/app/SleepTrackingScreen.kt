@@ -357,6 +357,15 @@ fun SleepTrackingScreen(
                     Text(recordingMethodLabel(language, latest.recordingMethod),
                         color = SLEEP_MUTED, fontSize = 11.sp, lineHeight = 16.sp)
 
+                    if (latest.wakeDate == LocalDate.now(SLEEP_ZONE) &&
+                        latest.minutes < HealthRules.sleepMinimum(age)) {
+                        Text(sleepTr(language,
+                            "Фосилаи сабти имрӯза аз тавсияи умумии синну сол кӯтоҳтар аст. Барои шаби оянда вақти мунтазами хобро интихоб кунед ва пеш аз хоб экранро канор гузоред.",
+                            "Сегодняшний интервал записи короче общей возрастной рекомендации. Запланируйте привычное время сна и отложите экран перед сном.",
+                            "Today's recorded interval is below the general age guideline. Aim for a regular bedtime tonight and put screens away before bed."),
+                            color = SLEEP_MUTED)
+                    }
+
                 }
             }
         }
