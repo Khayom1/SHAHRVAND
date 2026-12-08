@@ -1,6 +1,6 @@
-# SHAHRVAND public release gate — 2026-12-06
+# SHAHRVAND public release gate — reviewed 2026-12-08
 
-Status: NOT approved for public production distribution. Android 1.0.2 uses versionCode 3.
+Status: NOT approved for public production distribution. Current main Android 1.0.3 uses versionCode 4. Baseline main `6394613ae7f82c917587f4cb23d637a72a048053` passed [Android CI](https://github.com/Khayom1/SHAHRVAND/actions/runs/47608239541), including backend lifecycle and emulator tests. Candidate packaging was skipped; this is not proof of a signed release. Review and test any subsequent commit independently.
 
 ## Changes
 - Public rankings replaced by a private progress dashboard. All leaderboard RPC overloads are inaccessible to anon and authenticated roles in the new SHAHRVAND backend.
@@ -9,6 +9,8 @@ Status: NOT approved for public production distribution. Android 1.0.2 uses vers
 - Corrected unresolved Compose test import from CI run 46921257386.
 
 ## Mandatory checks before production
+- Resolve or explicitly defer 11 existing open PRs; review overlapping branches instead of merging all. Enable a main ruleset requiring PR and the verified CI check; do not claim protection until configured and tested.
+- Review Google Play Health apps declaration, Data safety, target audience, deletion, store listing and applicable testing requirements. Obtain an authorized account owner and signing identity; keep keys out of Git. Review Tajik personal data law including hosting/transfers with qualified counsel.
 - New independent project `midxfxdrzxmlwuphdpeq` is provisioned and configured in Android. It starts without old accounts; no old production data was accessible or migrated. Previous installations must sign in/register again. Do not claim legacy accounts have been transferred.
 - Inspect RLS, grants, private RPCs, auth rate limits, logs, storage, and data retention. SQL privilege checks confirmed leaderboard revocation and RLS on all 12 application tables; complete real account and device testing, including anon, adult and minor isolation.
 - Verify in-app and web deletion on their published entry points, session revocation and password recovery. Online registration is restricted to adults at both the UI and server boundary.
