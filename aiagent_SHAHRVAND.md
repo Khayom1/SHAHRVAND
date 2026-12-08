@@ -209,3 +209,15 @@
 - **Supabase:** Версияи 6-и `shahrvand-auth` ва индекси `20261205200319` дар лоиҳаи таъйиншуда фаъоланд.
 - **Санҷиш:** Сабти ном, ҷудоии ду ҳисоб, маблағи дақиқ, навсозӣ ва бекор кардани сессия, парол, барқарорсозӣ ва ҳазфи ҳисоб бо ҳисобҳои синтетикӣ санҷида шуданд. Версияи истеҳсолӣ нашр нашуд.
 - **Истинод:** Тағйироти Android ва веб дар commit-и ҳамин сабт ва натиҷаҳои GitHub Actions-и он пайгирӣ мешаванд.
+
+
+### [2026-12-08 11:57 Asia/Dushanbe] — chatgpt-task-01-release-audit
+
+- **Платформа / иҷрокунанда:** ChatGPT GPT-6.2, GitHub/Supabase connectors.
+- **Масъулият:** audit current main, PR #16, CI, database metadata and documentation.
+- **Ҳолат:** IN_PROGRESS
+- **Base:** `6394613ae7f82c917587f4cb23d637a72a048053`.
+- **Мақсад / меъёрҳои қабул:** current release scope, evidence-based blockers, no production mutations; preserve other agents' changes.
+- **Файлҳо / модулҳо:** `docs/V1_RELEASE.md`, `aiagent_SHAHRVAND.md`; read-only review of Android Gradle, manifest, UI tests, CI and Supabase catalogs.
+- **Санҷиш:** prior GitHub run 47608239541 PASS; PR #16 run 48003646078 FAIL at Compose UI. Local tests NOT RUN.
+- **Монеаҳо / вобастагӣ:** local checkout DNS unavailable; no Gradle or Android device; branch deliberately outside automatic push CI patterns; production smoke must not be triggered by this documentation-only audit.
