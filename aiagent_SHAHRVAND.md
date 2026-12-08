@@ -214,10 +214,13 @@
 ### [2026-12-08 11:57 Asia/Dushanbe] — chatgpt-task-01-release-audit
 
 - **Платформа / иҷрокунанда:** ChatGPT GPT-6.2, GitHub/Supabase connectors.
-- **Масъулият:** audit current main, PR #16, CI, database metadata and documentation.
-- **Ҳолат:** IN_PROGRESS
+- **Масъулият:** current main, PR #16, CI, database metadata and release documentation.
+- **Ҳолат:** BLOCKED — partial audit completed; production release not approved.
 - **Base:** `6394613ae7f82c917587f4cb23d637a72a048053`.
-- **Мақсад / меъёрҳои қабул:** current release scope, evidence-based blockers, no production mutations; preserve other agents' changes.
-- **Файлҳо / модулҳо:** `docs/V1_RELEASE.md`, `aiagent_SHAHRVAND.md`; read-only review of Android Gradle, manifest, UI tests, CI and Supabase catalogs.
-- **Санҷиш:** prior GitHub run 47608239541 PASS; PR #16 run 48003646078 FAIL at Compose UI. Local tests NOT RUN.
-- **Монеаҳо / вобастагӣ:** local checkout DNS unavailable; no Gradle or Android device; branch deliberately outside automatic push CI patterns; production smoke must not be triggered by this documentation-only audit.
+- **Branch:** `audit/release-readiness-20261208`.
+- **Файлҳо / модулҳо:** `docs/V1_RELEASE.md`, `aiagent_SHAHRVAND.md`; inspected Android Gradle, manifest, Compose test, CI, backend smoke script, website source and live database metadata.
+- **Натиҷаи воқеӣ:** obsolete release scope replaced with 1.0.3 evidence and release gates. 15/15 public/private tables have RLS; selected grants for leaderboard and legacy activity/sleep reward RPCs deny app roles; password leak protection disabled. Nine deployed migrations recorded. No production changes or personal-data reads.
+- **Commit:** [d8eba41](https://github.com/Khayom1/SHAHRVAND/commit/d8eba410f2d3a6b5737b65d8c6c8c9c24346a780) (release documentation); branch coordination entry cc477bc3e2573c8c9940959b643f1dba1d6631d2.
+- **Санҷиш:** previous main run 47608239541 PASS, run 48003332606 CANCELLED; PR #16 head e684613cd3b521adc23bf1d5207afed9303d6ef2 push 48003631881 PASS but PR 48003646078 FAIL: packagedFoodCatalogueSupportsTajikSearchAndGramLogging, IllegalArgumentException: performMeasureAndLayout called during measure layout. Packaging SKIPPED. Local Gradle/device/live website NOT RUN or NOT VERIFIED.
+- **Монеаҳо / вобастагӣ:** local checkout DNS unavailable; no Gradle or Android device. CI backend smoke uses app-configured backend and writes synthetic accounts; avoid triggering additional write-based runs until isolated environment is configured. No merge, PR creation, migration or deployment performed.
+- **Супориши навбатӣ:** reproduce Compose crash on isolated emulator without weakening tests; isolate backend write tests; verify RLS policies, retention, age/privacy, health feature behavior, signing, candidate artifacts and live Pages. Review all older PRs individually; do not duplicate #16 documentation updates.
