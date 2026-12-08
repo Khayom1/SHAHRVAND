@@ -209,3 +209,14 @@
 - **Supabase:** Версияи 6-и `shahrvand-auth` ва индекси `20261205200319` дар лоиҳаи таъйиншуда фаъоланд.
 - **Санҷиш:** Сабти ном, ҷудоии ду ҳисоб, маблағи дақиқ, навсозӣ ва бекор кардани сессия, парол, барқарорсозӣ ва ҳазфи ҳисоб бо ҳисобҳои синтетикӣ санҷида шуданд. Версияи истеҳсолӣ нашр нашуд.
 - **Истинод:** Тағйироти Android ва веб дар commit-и ҳамин сабт ва натиҷаҳои GitHub Actions-и он пайгирӣ мешаванд.
+
+
+### [2026-12-08 Asia/Dushanbe] — ChatGPT — civic-wellbeing-release-readiness-20261208
+
+- **Ҳолат:** IN_PROGRESS
+- **Масъулият:** Аудити main 1.0.3, ислоҳи номувофиқатии ҳуҷҷатҳо, вазифаҳои хурди бехатари омӯзиш ва шаҳрвандӣ, нақшаи нашр.
+- **Base:** `6394613ae7f82c917587f4cb23d637a72a048053`; branch `feature/civic-wellbeing-release-readiness-20261208`.
+- **Нақша:** тағйироти маҳдуд дар branch, PR ба main, CI пеш аз merge. Production ва Supabase тағйир дода намешаванд.
+
+- **Натиҷа:** 3 амали ихтиёрии нав бо 3 забон дар MainActivity.kt (62c74d2); README (287cfcf), release gate (1b45546), privacy docs (17cc538), civic roadmap (22224aa). Baseline CI 47608239541 PASS; candidate packaging skipped. New branch changes NOT TESTED until CI completes. Production unchanged; 11 prior PRs remain open. Handoff: review PR diff, run Android CI, real-device and legal/privacy checks; do not merge or publish before approval.
+- **Ҳолат:** COMPLETED — branch preparation; release and validation remain pending.
