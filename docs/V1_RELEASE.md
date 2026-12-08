@@ -1,59 +1,35 @@
 # SHAHRVAND — Release Scope and Readiness
 
-**Current app version:** 1.0.1 (versionCode 2)  
-**Snapshot:** 2026-12-02  
-**Branch:** `main`
+**Android candidate:** 1.0.3 (versionCode 4)  
+**Audit snapshot:** 2026-12-08 · main at `6394613ae7f82c917587f4cb23d637a72a048053`  
+**Public production release:** NOT APPROVED
 
-## Current product
+## Current product and boundaries
 
-SHAHRVAND is an Android-first citizen wellbeing and personal-development platform. The current main branch includes:
-
-- Account registration/login, profile editing, and password change.
-- Tajik/Russian/English interface and theme settings.
-- Dashboard, daily/weekly tasks, learning interests, XP/levels, achievements, and leaderboard.
-- Personal notes, plans, reports, events, and income/expense records.
-- GPS walking/running/cycling tasks with foreground location tracking and server-side evidence verification.
-- Pose-exercise tasks with on-device camera analysis.
-- Learning tasks with foreground-time and quiz evidence.
-- Health Connect READ_STEPS and READ_SLEEP; qualifying automatic Samsung Health sleep records can earn server-authoritative XP.
-- Supabase-backed profiles, personal data, activity sessions, sleep rewards, and public mission catalogue.
-- Public website and multilingual privacy disclosure.
-
-## Current boundaries
-
-The following are not implemented in main and must not be described as shipped:
-
-- iOS application.
-- Tajikistan maps, route planning, or a verified geographic/civic-services data layer.
-- Integrated nutrition diary/catalog.
-- Full community feed, direct messaging, or challenge moderation.
-- Self-service account deletion and deletion of server-side activity/sleep evidence.
-- Verified parent/guardian consent workflow.
-- Automated Compose UI, instrumentation, and accessibility tests.
-
-Related nutrition/health/UI code exists in open pull requests, but those branches are not part of main until reviewed, integrated, and tested.
-
-## Trust and privacy principles
-
-- Server-side activity and sleep rewards are authoritative; local counters are not proof of verified activity.
-- GPS raw coordinates are processed on-device; the current activity evidence payload sends derived metrics and a route hash.
-- Pose evidence sends derived metrics, not photos or video.
-- Eligible automatic Samsung Health sleep rewards send wake date, start/end timestamps, source package, and manual flag; sleep stages are not sent.
-- Personal notes and finance entries are owner-scoped. Authenticated leaderboard views expose login and aggregate score/rank fields.
-- Health, location, and camera access require user action and relevant Android/Health Connect permission.
-- Never add medical diagnosis, hidden background tracking, or unapproved third-party data sharing.
+- Kotlin/Compose, application ID `tj.shahrvand.app`, min SDK 26, target and compile SDK 36.
+- Tajik, Russian and English; local guest planner, shopping, unit-price comparison, calendar handoff, focus timer and guides. Guest and account storage are separate.
+- Online accounts are restricted to adults (18+) pending a reviewed consent process. Account notes and financial entries are private; the backend smoke test checks account isolation, recovery, session revocation and deletion.
+- The current Android manifest declares Internet and optional Health Connect sleep/steps permissions; it declares no GPS, camera, microphone or activity-recognition permissions. Permission declarations alone do not establish that a feature works.
+- Current instrumentation tests cover guest water logging and local food catalogue search and gram logging; these are not proof of comprehensive nutrition data quality or medical suitability. Health data must not affect public rankings. Do not introduce restrictive weight goals for minors.
+- Live database metadata confirms RLS on 11 public and four private application tables. Both leaderboard overloads and legacy sleep/activity reward RPCs deny execution to anon and authenticated. No new public ranking is approved.
+- The independently provisioned backend has nine recorded migrations. Do not replay historical SQL indiscriminately; old accounts were not migrated.
+- PR #16 remains a draft; its voluntary civic activities are not claimed as shipped. Older open PRs require dependency-aware review, not blanket merges.
 
 ## Publication gates
 
-1. Implement a private, verified account/data deletion process and define retention periods.
-2. Resolve child/guardian consent and applicable local legal/store requirements before offering accounts to minors.
-3. Harden session-token storage and preserve sessions during temporary network outages.
-4. Validate Supabase RLS/RPC privileges against the deployed project and review logs for sensitive-data leakage.
-5. Complete physical Android device testing: auth, Health Connect, GPS foreground lifecycle, pose/camera, battery, and offline/error paths.
-6. Add Compose UI, screen-reader, font-scaling, contrast, and localization tests.
-7. Complete maps/geodata and nutrition only after approved sources, data ownership, and privacy design are established.
-8. Run the final Android CI on the release candidate and sign artifacts with an owner-controlled production key.
-9. Complete Google Play audience, content-rating, and Data safety declarations against the final signed artifact.
-10. Verify the public landing and privacy pages after Pages deployment.
+| Gate | Evidence / disposition |
+|---|---|
+| Android unit tests, compilation, lint, Compose smoke | main run [47608239541](https://github.com/Khayom1/SHAHRVAND/actions/runs/47608239541) succeeded; later run 48003332606 cancelled |
+| PR #16 candidate | push run 48003631881 passed; [PR run 48003646078](https://github.com/Khayom1/SHAHRVAND/actions/runs/48003646078) failed in packagedFoodCatalogueSupportsTajikSearchAndGramLogging with a Compose measure/layout exception; diagnose before merge |
+| Backend integration | prior CI lifecycle step passed; independent end-to-end retest NOT RUN in this audit |
+| Backend isolation | RLS enabled and selected grants verified by read-only catalog queries; full policy review, retention, and staging isolation remain open |
+| Password security | Supabase advisor warns leaked-password protection is disabled; establish approved mitigation without assuming a paid plan |
+| CI isolation | backend-smoke.mjs derives the endpoint from app Gradle configuration and creates/deletes synthetic accounts; move write-based integration tests to an explicitly isolated backend before treating them as a release gate |
+| Artifacts | manual packaging steps skipped in main run 47608239541; release signing, artifact verification and rollback remain open |
+| Real devices | Health Connect, Keystore, offline lifecycle, low-end performance, accessibility and localization NOT VERIFIED |
+| Public website | repository source inspected; live Pages, account deletion entry point and actual release assets NOT VERIFIED |
+| Privacy and distribution | review current health permissions, age controls, retention, support, legal obligations and store disclosures against final signed artifact |
 
-A green CI run is necessary but does not prove physical-device usability, legal compliance, or production readiness.
+Do not merge a failing candidate, loosen tests to obtain a green run, or represent an unsigned/debug-signed package as a production release. No production database changes were made during this audit.
+
+See [current release gate](PUBLIC_RELEASE_GATE.md), [technical status](TECHNICAL_STATUS.md), [architecture](ARCHITECTURE.md) and [privacy](PRIVACY_POLICY.md). Historical snapshots may describe older versions; use the candidate's exact source and CI evidence for decisions.
